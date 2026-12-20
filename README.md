@@ -32,3 +32,4 @@ Gebaut mit [three.js](https://threejs.org/).
 - **Weniger Ruckeln beim Kaufen**: Lichter bleiben fest in der Szene, damit beim Bauen keine Shader neu übersetzt werden müssen
 - **Bessere Texturen**: Endlos-Gebäude aus Steinblöcken wie die Pyramide, Holzplanken am Hafen, Gras in den Gärten; auch Felsen, Kisten, Baumstämme, Boot, Fackeln und Mühlstein haben jetzt Texturen
 - **Sandboden mit Textur**: Körnung, Wellen im Sand und Kiesel, auch auf den Dünen und an den Teichen
+- **Nilufer mit Textur**: grasiger Uferstreifen am Wasser und nasser Sand dahinter
