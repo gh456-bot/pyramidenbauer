@@ -19,6 +19,10 @@ Ein 3D-Idle-Spiel im alten Ägypten: Steine hauen, tragen und Pyramiden bauen.
 
 Gebaut mit [three.js](https://threejs.org/).
 
+## Weiteres Spiel: Teilewerk
+
+Im Ordner [`autofabrik/`](autofabrik/) liegt **Teilewerk**, ein 3D-Fabrikspiel: Autos reparieren, Lagerhalle kaufen, Stahl bestellen und Autoteile produzieren. Öffne `autofabrik/index.html`.
+
 ### Neu
 - **Wochenaufgaben**: 3 Aufgaben pro Woche, Bonus-Schatztruhe
 - **Marktstand**: Holz, Brot und Bier gegen Gold tauschen, Preise ändern sich jede Minute
