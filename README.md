@@ -25,3 +25,5 @@ Gebaut mit [three.js](https://threejs.org/).
 - **Wasserrad am Nil**: treibt die Fabriken an, bei Nilflut doppelt
 - **Bambus-Fließbänder** mit rollenden Bambusrollen
 - **Abhängigkeiten**: Steinfabrik braucht Holzfäller, Arbeiter brauchen die Bäckerei
+- **Werkstätten**: Schmiede, Ochsen-Mühle, Lehmziegel-Ofen, Kornspeicher und Seilerei (neuer Rohstoff Seile)
+- **Arbeiter mit Namen und Level** zum Antippen
