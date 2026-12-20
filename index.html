@@ -21,7 +21,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#1d2e5c;color:var(--in
 #hack{border:0;border-radius:12px;padding:12px;background:linear-gradient(#f6c548,#d9902a);color:#2a1a05;font:800 18px Cinzel,Georgia,serif;display:flex;justify-content:space-between;align-items:center;box-shadow:0 4px 0 #8a5a14;touch-action:manipulation}
 #hack:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5a14}
 #hack small{font:600 13px system-ui}
-#stat{margin:0;font-size:12px;color:var(--mute)}
+#stat{margin:0;font-size:12px;color:var(--mute)}#goal{margin:2px 0 4px;font:700 12.5px system-ui;color:#ffd77a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s}#goal:empty{display:none}
 #list{overflow-y:auto;display:grid;grid-auto-rows:max-content;gap:6px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));align-content:start}
 .row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:0 8px;text-align:left;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.05);color:var(--ink);padding:7px 10px;font:inherit;touch-action:manipulation}
 .row .nm{font-weight:700}.row em{font-style:normal;color:var(--teal);margin-left:8px;font-size:12px}
@@ -91,7 +91,7 @@ html,body{overscroll-behavior:none;user-select:none;-webkit-user-select:none;-we
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud"><div id="stc" class="chip" title="Steine">🪨 <b id="st">0</b></div><div id="gdc" class="chip" title="Gold">🪙 <b id="gd">0</b></div><div id="xpc" class="chip">Lv <b id="xpl">1</b><i id="xpb"><u id="xpf"></u></i></div><button id="mb" class="chip">Menü</button><div id="pg"><i id="pgi"></i><span id="pgt"></span></div><div id="dnc" class="chip s"><span id="dn"></span><span id="htw"> · <span id="htl">🌡️</span> <b id="ht">0 %</b></span></div><div id="rsc" class="chip s" hidden>🪵 <b id="wd">0</b> · 🍞 <b id="fd">0</b></div><div id="bec" class="chip s" hidden><span id="bew">🍺 <b id="bev">0</b> · </span><b id="hpv">0 %</b></div><div id="bfc" class="chip" hidden>×2 <b id="bft"></b></div><button id="evc" class="chip" hidden></button><button id="lvc" class="chip" hidden>🪵 Hebel bereit!</button><button id="phc" class="chip" hidden></button><div id="fpc" class="chip s" hidden></div></div><div id="phb" hidden></div><div id="tut" hidden><div id="tsp"></div><div id="tbb"><p id="ttx"></p><i id="tpb"><u id="tpf"></u></i><div id="tbt"><span id="tdt"></span><button id="tsk">Überspringen</button><button id="tnx">Weiter</button></div></div></div>
-<div id="panel"><button id="hack"><span>Steine hauen</span><small id="hk"></small></button><p id="stat"></p><div id="tabs"></div><div id="list"></div></div>
+<div id="panel"><button id="hack"><span>Steine hauen</span><small id="hk"></small></button><p id="goal"></p><p id="stat"></p><div id="tabs"></div><div id="list"></div></div>
 <div id="done" hidden><div><h2>Pyramide vollendet!</h2><p id="dp"></p><input id="nm" maxlength="14" placeholder="Dein Name" autocomplete="off"><button id="chb" class="mb">🗝️ Schatzkammer öffnen</button><button id="again">Neue Pyramide bauen</button><button id="dlb" class="mb">Rangliste</button></div></div>
 <div id="menu" hidden><div id="mbox"></div></div>
 <div id="lvo" hidden><p id="lvh">Tippe, wenn die Markierung im grünen Feld ist!</p><div id="lvb"><div id="lvz"><i></i></div><div id="lvm"></div></div><div id="lvd">○○○</div></div><div id="fx"></div><div id="toast" role="status" aria-live="polite"></div>
@@ -420,12 +420,16 @@ b.innerHTML=`<h2>Einstellungen</h2><div class='sh'>🔊 Ton</div><div class='sr'
 <div class='sh'>🖥️ Grafik</div><div class='sr'><span>Qualität</span><span class='seg'>${['Niedrig','Mittel','Hoch'].map((n,i)=>`<button class='tg${SET.q===i?' on':''}' data-q='${i}'>${n}</button>`).join('')}</span></div>${tg('shadow','Schatten')}${tg('fps','FPS anzeigen')}
 <div class='sh'>🎮 Steuerung</div>${sl('sens','Kamera-Empfindlichkeit',30,200)}${tg('inv','Kamera umkehren (hoch/runter)')}${tg('auto','Kamera dreht sich automatisch')}<div class='sh'>🎮 Controller (PS5 / Xbox)</div><p class='st' style='text-align:left;line-height:1.6'>Erst eine Taste drücken, damit der Controller erkannt wird.<br>✕ Steine hauen / Hebel · □ Upgrade kaufen · △ Hebel oder Ereignis<br>Steuerkreuz ↑↓ Auswahl · ←→ oder L1/R1 Reiter wechseln<br>Sticks: Kamera drehen · R2/L2: Zoom · Options: Menü · ○ Zurück<br>Im Menü: ↑↓ wählen, ✕ drücken, ←→ Regler</p>
 <div class='sh'>💬 Anzeige</div>${tg('pops','Zahlen beim Bauen (+Gold)')}${tg('tips','Meldungen oben')}
-<div class='sh'>💾 Spielstand</div><button class='mb pt' id='sTu'>❓ Einführung nochmal ansehen</button><button class='mb pt' id='sDf'>Standard-Einstellungen wiederherstellen</button><button class='mb pt' id='sRs' style='color:#ff9a7a'>Spielstand löschen</button><p id='sMm' class='st'></p><button class='mb' id='m0'>Zurück</button>`;
+<div class='sh'>💾 Spielstand</div><button class='mb pt' id='sTu'>❓ Einführung nochmal ansehen</button><button class='mb pt' id='sEx'>📤 Spielstand-Code kopieren<small>Zum Sichern oder für ein anderes Gerät</small></button><button class='mb pt' id='sIm'>📥 Spielstand-Code eingeben</button><div id='sCo' hidden><textarea id='sTa' rows='4' spellcheck='false' style='width:100%;box-sizing:border-box;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--ink);font:12px monospace;padding:8px;word-break:break-all'></textarea><button class='mb' id='sLd' hidden>Code laden</button></div><button class='mb pt' id='sDf'>Standard-Einstellungen wiederherstellen</button><button class='mb pt' id='sRs' style='color:#ff9a7a'>Spielstand löschen</button><p id='sMm' class='st'></p><button class='mb' id='m0'>Zurück</button>`;
 b.querySelectorAll('[data-s]').forEach(x=>x.oninput=()=>{SET[x.dataset.s]=+x.value;$('v_'+x.dataset.s).textContent=x.value+' %';applySet();saveSet()});
 b.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{const k=x.dataset.t;SET[k]=SET[k]?0:1;applySet();saveSet();setMenu(b)});
 b.querySelectorAll('[data-q]').forEach(x=>x.onclick=()=>{SET.q=+x.dataset.q;if(SET.q===0)SET.shadow=0;else if(SET.q===2)SET.shadow=1;applySet();saveSet();setMenu(b)});
 $('sMu').onclick=()=>{S.mute=!S.mute;setMenu(b)};$('sTe').onclick=()=>{if(S.mute){$('sMm').textContent='Der Ton ist aus.';return}sfx('buy');setTimeout(()=>sfx('land'),300)};
 $('sTu').onclick=()=>{$('menu').hidden=true;tutStart()};$('sDf').onclick=()=>{SET=Object.assign({},SD);applySet();saveSet();setMenu(b);$('sMm').textContent='Standard-Einstellungen wiederhergestellt.'};
+const enc=()=>'PYR1-'+btoa(unescape(encodeURIComponent(JSON.stringify({s:S,l:LB})))),dec=c=>{const o=JSON.parse(decodeURIComponent(escape(atob(c.trim().replace(/^PYR1-/,'').replace(/\s/g,'')))));if(!o.s||typeof o.s.stone!=='number'||!o.s.u)throw 0;return o};
+$('sEx').onclick=()=>{save();const c=enc(),ta=$('sTa');$('sCo').hidden=false;$('sLd').hidden=true;ta.readOnly=true;ta.value=c;ta.select();const ok=()=>$('sMm').textContent='✅ Code kopiert! Speichere ihn z. B. in Notizen.';if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(c).then(ok,()=>{try{ta.select();if(document.execCommand('copy'))return ok()}catch(e){}$('sMm').textContent='Markiere den Code und kopiere ihn.'});else{try{document.execCommand('copy');ok()}catch(e){$('sMm').textContent='Markiere den Code und kopiere ihn.'}}};
+let ic=0;$('sIm').onclick=()=>{const ta=$('sTa');$('sCo').hidden=false;$('sLd').hidden=false;ta.readOnly=false;ta.value='';ta.placeholder='Code hier einfügen (PYR1-…)';ta.focus();ic=0;$('sLd').textContent='Code laden';$('sMm').textContent=''};
+$('sLd').onclick=()=>{let o;try{o=dec($('sTa').value)}catch(e){$('sMm').textContent='❌ Der Code ist ungültig.';return}if(!ic){ic=1;$('sLd').textContent='Wirklich laden? Nochmal tippen';$('sMm').textContent='Lv '+(()=>{let n=1,x=o.s.xp||0;while(x>=xpN(n)){x-=xpN(n);n++}return n})()+' · '+(o.s.cnt||0)+' Pyramiden. Dein jetziger Stand wird ersetzt!';return}window.NOSAVE=1;try{localStorage.setItem('pyr1',JSON.stringify(o.s));if(o.l)localStorage.setItem('pyr1lb',JSON.stringify(o.l))}catch(e){}location.reload()};
 let rc=0;$('sRs').onclick=()=>{if(!rc){rc=1;$('sRs').textContent='Wirklich löschen? Nochmal tippen';$('sMm').textContent='Dein ganzer Fortschritt geht verloren!';return}window.NOSAVE=1;try{localStorage.removeItem('pyr1')}catch(e){}location.reload()};
 $('m0').onclick=()=>menu('main')}
 const dKey=o=>{const d=new Date(Date.now()-(o||0)*864e5);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
@@ -477,7 +481,7 @@ let gA=0,gT=0;
 function goldPop(s,g){gA+=g;const n=performance.now();if(n-gT<250)return;gT=n;const p=scr(new THREE.Vector3(s.x,s.y+.6,s.z));if(p)popAt(p[0],p[1],'+'+(gA<10?cm(gA.toFixed(1)):fmt(gA))+' Gold','g');gA=0}
 const tq=[];let tb=false;
 function toast(h,s){if(!SET.tips)return;tq.push([h,s]);if(!tb)nt()}
-function nt(){const x=tq.shift(),el=$('toast');if(!x){tb=false;return}tb=true;el.textContent=x[0];if(x[1]){const sm=document.createElement('small');sm.textContent=x[1];el.append(sm)}el.classList.add('on');setTimeout(()=>{el.classList.remove('on');setTimeout(nt,350)},tq.length>1?1600:2800)}
+function nt(){if(!$('tut').hidden&&tq.length){tb=true;setTimeout(()=>{tb=false;nt()},600);return}const x=tq.shift(),el=$('toast');if(!x){tb=false;return}tb=true;el.textContent=x[0];if(x[1]){const sm=document.createElement('small');sm.textContent=x[1];el.append(sm)}el.classList.add('on');setTimeout(()=>{el.classList.remove('on');setTimeout(nt,350)},tq.length>1?1600:2800)}
 /* goldener Skarabäus */
 const gM=new THREE.MeshStandardMaterial({color:0xffc933,metalness:.8,roughness:.25,emissive:0x664400,emissiveIntensity:.6}),lM=M(0x8a5a14);
 const scb=new THREE.Group(),sLegs=[];
@@ -511,7 +515,7 @@ if(k==='karawane'){const g=Math.max(20,goldPer(Math.floor(NL/2))*15);S.gold+=g;t
 const e=EV[k];S.ev={k,t:e.t};if(k==='nil')nilCam=3;toast(e.i+' '+e.n,e.d)}
 function evTick(dt){
 if(S.ev){S.ev.t-=dt;if(S.ev.t<=0||!EV[S.ev.k])S.ev=null}
-else if(S.placed>3&&S.placed<TOTAL&&PH.st==='off'){evNext-=dt;if(evNext<=0){evNext=120+Math.random()*120;startEv()}}
+else if(S.placed>3&&S.placed<TOTAL&&PH.st==='off'&&$('tut').hidden){evNext-=dt;if(evNext<=0){evNext=120+Math.random()*120;startEv()}}
 const st=S.ev&&S.ev.k==='sturm';sc.fog.near=st?6:70;sc.fog.far=st?60:230;if(st){sc.background.lerp(SAND,.7);sc.fog.color.copy(sc.background)}}
 function evUi(){const ec=$('evc');ec.hidden=!S.ev;if(!S.ev)return;const e=EV[S.ev.k];
 ec.textContent=e.n+' '+Math.ceil(S.ev.t)+' s'+(S.ev.k==='streik'?' · '+strkC()+' Brot zahlen':'');ec.classList.toggle('bad',['sturm','hitze','streik'].includes(S.ev.k))}
@@ -636,7 +640,13 @@ function ui(){{const[l,x,n]=plv();$('xpl').textContent=l;$('xpf').style.width=(x
 $('wd').textContent=fmt(S.wood);$('fd').textContent=fmt(S.food);$('ht').textContent=C.st==='shade'?'Pause':Math.floor(C.heat)+' %';$('dnc').style.borderColor=C.heat>70?'#e05a3a':'';$('htw').hidden=S.t%360<240&&C.heat<1&&C.st!=='shade';amb();$('hk').textContent='+'+hackV()+' pro Klick';$('stat').textContent=['Stein: '+['Sandstein','Poliert','Graviert','Gold'][tier()],'Träger: '+cap()+(cap()===1?' Stein':' Steine'),S.u.fab?'Fabrik '+cm(fabRate().toFixed(1))+'/s':'',S.u.arb?'Arbeiter '+cm(arbRate().toFixed(1))+'/s':'',S.pres?'Ertrag ×'+cm(pm().toFixed(2)):'',S.u.holz||S.u.fab?'Holz +'+cm((S.u.holz*.6).toFixed(1))+'/s, Bedarf '+cm((fabRate()*.25).toFixed(1)):'',S.u.brot||S.u.arb+S.u.bau+S.u.kam?'Brot +'+cm((S.u.brot*.5).toFixed(1))+'/s, Bedarf '+cm(((S.u.arb+S.u.bau+S.u.kam)*.05).toFixed(1)):'',S.u.dorf?'Dorf: '+S.u.dorf+' Häuser, Laune '+Math.round(S.hap)+' %, Arbeitstempo ×'+cm(hm().toFixed(2))+(S.u.bier?', Bier +'+cm((S.u.bier*.3).toFixed(1))+'/s':''):''].filter(Boolean).join(' · ');
 U.forEach(u=>{const c=cost(u),lv=S.u[u.k],done=u.max&&lv>=u.max,xl=plv()[0]<u.lvl,lock=u.req&&!S.u[u.req];u.lv.textContent=u.max===1?'':'Stufe '+lv;const ok=!done&&!xl&&!lock&&S.gold>=c;u.cs.textContent=done?'✓ Fertig':xl?'🔒 Lv '+u.lvl:lock?'🔒 '+U.find(v=>v.k===u.req).n:fmt(c);u.cs.classList.toggle('ok',ok);u.cs.style.setProperty('--p',done||xl||lock?'0%':Math.min(100,S.gold/c*100)+'%');u.el.classList.toggle('off',!!(done||xl||lock||S.gold<c));u.el.classList.toggle('xl',!!(xl||done));u.el.style.order=xl?4:done?3:lock?2:ok?0:1;if(u.k==='cap'){const tr=S.trn;u.lv.textContent='Stärke '+(S.u.cap+1);u.el.querySelector('.ds').textContent=tr?(C.st==='train'?'Tippe zum Anfeuern! 💪':'Geht zum Trainingsplatz …'):'Trägt '+cap()+' → '+capAt(S.u.cap+1)+' Steine · '+trD()+' s';u.cs.textContent=tr?Math.floor(tr.t/tr.d*100)+' %':'Start';u.cs.classList.toggle('ok',!tr);u.cs.style.setProperty('--p',tr?Math.min(100,tr.t/tr.d*100)+'%':'0%');u.el.classList.remove('off','xl');u.el.style.order=-1}u.el.style.display=u.tab===curTab?'':'none'});
 ui2();tbs.forEach((b,i)=>{b.classList.toggle('on',i===curTab);b.classList.toggle('can',i!==curTab&&U.some(u=>u.tab===i&&!u.el.classList.contains('off')))})}
-setInterval(ui,200);ui();
+let goI=0,goT=0;function goal(){const G=[],L=plv(),nu=U.filter(u=>u.lvl>L[0]).sort((a,b)=>a.lvl-b.lvl)[0],sl=slots[Math.min(S.placed,TOTAL-1)],xs=(2+(sl?sl.L:0))*(1+artB('x'));
+if(S.placed<TOTAL){const k=Math.max(1,Math.ceil((L[2]-L[1])/xs));G.push('🎯 Noch '+k+(k===1?' Stein':' Steine')+' bis Level '+(L[0]+1)+(nu&&nu.lvl===L[0]+1?' → '+nu.n:''));
+const rest=TOTAL-S.placed;if(rest<=Math.max(15,TOTAL*.3))G.push('🎯 Noch '+rest+(rest===1?' Stein':' Steine')+' bis die Pyramide fertig ist!')}
+const nx=U.filter(u=>u.k!=='cap'&&!(u.max&&S.u[u.k]>=u.max)&&L[0]>=u.lvl&&!(u.req&&!S.u[u.req])).map(u=>[u,cost(u)]).sort((a,b)=>a[1]-b[1])[0];
+if(nx)G.push(S.gold>=nx[1]?'🎯 Du kannst „'+nx[0].n+'“ kaufen!':'🎯 Noch '+fmt(nx[1]-S.gold)+' Gold für „'+nx[0].n+'“');
+if(!G.length){$('goal').textContent='';return}goT+=.2;if(goT>=6){goT=0;goI++}$('goal').textContent=G[goI%G.length]}
+setInterval(()=>{ui();goal()},200);ui();goal();
 
 /* ---------- Controller (PS5 / Xbox) ---------- */
 let gpP={},gpR={},gpSel=0,gpOn=false,gpLast=-1,mSel=0,mLast=-1,gpCur=null;
@@ -896,7 +906,7 @@ if(ok){const g=Math.round(Math.max(50*pm(),goldPer(Math.floor(NL/2))*25)),x=40+8
 sfx('cheer');setTimeout(()=>sfx('perfect'),250);phSay('Großartig, Baumeister! Nimm diese Belohnung.',3.2);toast('👑 Auftrag erfüllt!','+'+fmt(g)+' Gold, +'+x+' XP'+(ch?' und eine Schatztruhe (in der Sammlung)':''));save()}
 else{sfx('grumble');phSay('Enttäuschend … Beim nächsten Mal mehr!',3.2);toast('👑 Auftrag nicht geschafft','Der Pharao zieht enttäuscht weiter.');if(S.u.dorf)S.hap=Math.max(0,S.hap-5)}}
 function phTick(dt){PH.hT-=dt;if(PH.hT<=0){PH.hT=10;PH.h.push([S.placed,S.sts.g]);if(PH.h.length>7)PH.h.shift()}
-if(PH.st==='off'){if(S.placed>=10&&TOTAL-S.placed>=8&&!S.ev&&LV.st==='wait'){PH.t-=dt;if(PH.t<=0)phArrive()}return}
+if(PH.st==='off'){if(S.placed>=10&&TOTAL-S.placed>=8&&!S.ev&&LV.st==='wait'&&$('tut').hidden){PH.t-=dt;if(PH.t<=0)phArrive()}return}
 const t=S.t,mv=PH.st==='in'||PH.st==='out';
 if(mv){const tg=PH.path[0],dx=tg.x-phG.position.x,dz=tg.z-phG.position.z,d=Math.hypot(dx,dz),st=Math.min(d,2.6*dt);if(d>.001){phG.position.x+=dx/d*st;phG.position.z+=dz/d*st;let df=Math.atan2(dx,dz)-phG.rotation.y;df=Math.atan2(Math.sin(df),Math.cos(df));phG.rotation.y+=df*Math.min(1,dt*3)}
 if(d<.05&&PH.path.length>1)PH.path.shift();else if(d<.05){if(PH.st==='in'){PH.st='talk';PH.t=2.6;focus(PHE,6);phSay('Ich bin Pharao! Zeig mir, was du kannst.',2.6)}else{phReset();return}}}
@@ -922,8 +932,9 @@ const TUT=[[null,'Willkommen, Baumeister!','Ich zeige dir kurz alles. Tippe auf 
 ['#dnc','Tag & Nacht','Tagsüber wird dein Träger heiß, nachts kalt. Dagegen helfen Sonnenhut, Wasserkrug und Fackel.'],
 ['#mb','Menü','Hier findest du Sammlung, Erfolge, Rangliste und Einstellungen. Viel Spaß beim Bauen!']];
 const TU={on:false,i:0,t:0,d:3.6};
+function whenFree(f){const i=setInterval(()=>{if($('menu').hidden&&$('done').hidden&&$('tut').hidden){clearInterval(i);setTimeout(f,500)}},300)}
 function tutStart(){TU.on=true;TU.i=0;TU.t=0;S.tut=1;$('tut').hidden=false;tutShow();save()}
-function tutEnd(){TU.on=false;$('tut').hidden=true}
+function tutEnd(){TU.on=false;$('tut').hidden=true;setTimeout(()=>{if(!TU.on&&$('menu').hidden&&$('done').hidden&&S.dl!==dKey())menu('day')},1800)}
 function tutNext(){TU.i++;TU.t=0;if(TU.i>=TUT.length){tutEnd();return}sfx('buy');tutShow()}
 function tutShow(){const st=TUT[TU.i];$('ttx').innerHTML='<b>'+st[1]+'</b>'+st[2];$('tdt').textContent=(TU.i+1)+' / '+TUT.length;$('tnx').textContent=TU.i===TUT.length-1?'Los geht’s!':'Weiter';$('tsk').style.visibility=TU.i===TUT.length-1?'hidden':'';if(st[0]==='hero')focus(hero.position,TU.d+.5);tutPos()}
 function tutRect(){const k=TUT[TU.i][0];if(!k)return null;if(k==='hero'){const p=scr(new THREE.Vector3(hero.position.x,1.2,hero.position.z));if(!p)return null;return{left:p[0]-40,top:p[1]-70,right:p[0]+40,bottom:p[1]+60,width:80,height:130}}const e=document.querySelector(k);if(!e||!e.offsetParent)return null;return e.getBoundingClientRect()}
@@ -937,7 +948,7 @@ let tuL=0;function tutLoop(n){requestAnimationFrame(tutLoop);const dt=Math.min(.
 TU.t+=Math.max(0,dt);$('tpf').style.width=Math.min(100,TU.t/TU.d*100)+'%';if(TUT[TU.i][0]==='hero')tutPos();if(TU.t>=TU.d)tutNext()}requestAnimationFrame(tutLoop);
 addEventListener('resize',()=>{if(TU.on)tutPos()});
 bakeAll();prewarm();
-{const off=S.lt?(Date.now()-S.lt)/1000:0,rr=arbRate()+fabRate();if(off>120&&rr>0&&S.placed<TOTAL){const g=rr*Math.min(off,7200)*.5;S.stone+=g;setTimeout(()=>toast('🌙 Willkommen zurück!','Deine Arbeiter haben '+fmt(g)+' Steine gesammelt'+(off>7200?' (max. 2 Std.)':'')+'.'),600)}}
-if(S.placed>=TOTAL)showDone();menu(S.dl!==dKey()?'day':'main');setInterval(()=>{if($('menu').hidden&&$('done').hidden&&S.dl!==dKey())menu('day')},30000);
+{const off=S.lt?(Date.now()-S.lt)/1000:0,rr=arbRate()+fabRate();if(off>120&&rr>0&&S.placed<TOTAL){const g=rr*Math.min(off,7200)*.5;S.stone+=g;whenFree(()=>toast('🌙 Willkommen zurück!','Deine Arbeiter haben '+fmt(g)+' Steine gesammelt'+(off>7200?' (max. 2 Std.)':'')+'.'))}}
+if(S.placed>=TOTAL)showDone();const newP=!S.tut&&!S.placed&&!S.cnt&&!S.pres;menu(!newP&&S.dl!==dKey()?'day':'main');setInterval(()=>{if($('menu').hidden&&$('done').hidden&&!TU.on&&PH.st==='off'&&!(newP&&!S.tut)&&S.dl!==dKey())menu('day')},30000);
 requestAnimationFrame(loop);
 </script></body></html>
