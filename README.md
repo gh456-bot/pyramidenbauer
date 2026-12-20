@@ -32,10 +32,11 @@ Gebaut mit [three.js](https://threejs.org/).
 
 # Gelato Mare – Eiswagen am Strand
 
-Ein zweites 3D-Spiel im Ordner [`eisdiele/`](eisdiele/index.html): Du verkaufst aus einem Foodtruck am Strand Eis, Kuchen aus der Kuchentheke und Kaffee.
+Ein zweites 3D-Spiel im Ordner [`eisdiele/`](eisdiele/index.html), in der Ego-Perspektive: Du stehst im Foodtruck und schaust durchs Verkaufsfenster auf Strand und Meer.
 
-- Kunden stellen sich an und bestellen eine oder mehrere Sachen
-- Eis in Waffel oder Becher, bis zu 3 Kugeln, Toppings
-- Kuchentheke mit Stücken, die weniger werden – neu backen kostet Geld
-- Kaffee braucht Zeit zum Brühen; Extrawünsche wie Hafermilch, Extra Shot, Zucker, Karamell, Sahne
-- Geduld, Trinkgeld und Sterne; Tag bis zum Sonnenuntergang, danach Einkauf von Sorten und Upgrades
+- Eistheke mit Eiswannen, Waffel- und Becherhalter, Topping-Station (Streusel, Schokosoße, Sahne, Waffelröllchen)
+- Siebträgermaschine, Mühle (Extra Shot), Hafermilch, Zucker, Karamellsirup
+- Kuchenvitrine im Wagen; Stücke werden weniger, leere Kuchen neu backen
+- PC im Wagen zum Anklicken: Einkauf, Kasse, Bäckerei, Radio, Bewertungen, Hilfe
+- Kunden bestellen eine oder mehrere Sachen mit Extrawünschen; Geduld, Trinkgeld, Sterne
+- Tag bis zum Sonnenuntergang; Steuerung: ziehen zum Umsehen, WASD oder Joystick zum Laufen, klicken zum Benutzen
