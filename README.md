@@ -28,3 +28,5 @@ Gebaut mit [three.js](https://threejs.org/).
 - **Werkstätten**: Schmiede, Ochsen-Mühle, Lehmziegel-Ofen, Kornspeicher und Seilerei (neuer Rohstoff Seile)
 - **Arbeiter mit Namen und Level** zum Antippen
 - **Imhotep, dein Berater** (👁️ oben): warnt bei Streik, Holz- und Brotmangel, vollem Lager und Hitze, erinnert an Hebel, Pharao, Truhen und Belohnungen und empfiehlt den nächsten Kauf, mit Knopf zum direkten Ausführen. Meldet sich auch von selbst (abschaltbar in den Einstellungen)
+- **Endlos-Modus**: Wenn die Pyramide fertig ist, fragt das Spiel, ob du weiterspielen willst. Im Endlos-Modus werden alle weiteren Blöcke oben auf der Pyramide geopfert und bringen Gold. Alle 30+ Opfer beginnt eine neue Ära mit Schatztruhe. Neue Gebäude nur im Endlos-Modus (Tab „Ewig“): Obelisken, Tempel des Ra, Große Sphinx, Nil-Hafen, Palastgärten und Grabkammer
+- **Weniger Ruckeln beim Kaufen**: Lichter bleiben fest in der Szene, damit beim Bauen keine Shader neu übersetzt werden müssen

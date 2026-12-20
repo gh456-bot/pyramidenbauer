@@ -32,7 +32,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#1d2e5c;color:var(--in
 #done[hidden]{display:none}
 #done div{background:var(--panel);border:2px solid var(--gold);border-radius:16px;padding:24px;max-width:340px}
 #done h2{font-family:Cinzel,Georgia,serif;color:var(--gold);margin:0 0 8px}
-#again{margin-top:10px;border:0;border-radius:10px;padding:10px 16px;background:var(--gold);color:#2a1a05;font:800 15px Cinzel,Georgia,serif}
+#inf{display:block;width:100%;margin-top:10px;border:0;border-radius:10px;padding:10px 16px;background:linear-gradient(90deg,#3fb8af,#2f8fb8);color:#fff;font:800 15px Cinzel,Georgia,serif}#again{display:block;width:100%}#ifq{margin:12px 0 0;font:800 15px Cinzel,Georgia,serif;color:var(--gold)}#again{margin-top:10px;border:0;border-radius:10px;padding:10px 16px;background:var(--gold);color:#2a1a05;font:800 15px Cinzel,Georgia,serif}
 .chip.s{font-size:13px;padding:3px 10px}
 #mb{pointer-events:auto;color:var(--ink);font-family:Cinzel,Georgia,serif;cursor:pointer}
 #menu{position:fixed;inset:0;z-index:5;background:rgba(10,16,38,.8);display:grid;place-items:center;padding:16px}#menu[hidden]{display:none}
@@ -99,7 +99,7 @@ html,body{overscroll-behavior:none;user-select:none;-webkit-user-select:none;-we
 <canvas id="c"></canvas>
 <div id="hud"><div id="stc" class="chip" title="Steine">🪨 <b id="st">0</b></div><div id="gdc" class="chip" title="Gold">🪙 <b id="gd">0</b></div><div id="xpc" class="chip">Lv <b id="xpl">1</b><i id="xpb"><u id="xpf"></u></i></div><button id="jvc" class="chip" title="Imhotep, dein Berater">👁️ <span>Imhotep</span></button><button id="mb" class="chip">Menü</button><div id="pg"><i id="pgi"></i><span id="pgt"></span></div><div id="dnc" class="chip s"><span id="dn"></span><span id="htw"> · <span id="htl">🌡️</span> <b id="ht">0 %</b></span></div><div id="rsc" class="chip s" hidden>🪵 <b id="wd">0</b> · 🍞 <b id="fd">0</b><span id="rpw" hidden> · 🪢 <b id="rpv">0</b></span></div><div id="bec" class="chip s" hidden><span id="bew">🍺 <b id="bev">0</b> · </span><b id="hpv">0 %</b></div><div id="bfc" class="chip" hidden>×2 <b id="bft"></b></div><button id="evc" class="chip" hidden></button><button id="lvc" class="chip" hidden>🪵 Hebel bereit!</button><button id="phc" class="chip" hidden></button><div id="fpc" class="chip s" hidden></div></div><div id="phb" hidden></div><div id="wkb" hidden></div><div id="tut" hidden><div id="tsp"></div><div id="tbb"><p id="ttx"></p><i id="tpb"><u id="tpf"></u></i><div id="tbt"><span id="tdt"></span><button id="tsk">Überspringen</button><button id="tnx">Weiter</button></div></div></div>
 <div id="panel"><button id="hack"><span>Steine hauen</span><small id="hk"></small></button><p id="goal"></p><p id="stat"></p><div id="tabs"></div><div id="list"></div></div>
-<div id="done" hidden><div><h2>Pyramide vollendet!</h2><p id="dp"></p><input id="nm" maxlength="14" placeholder="Dein Name" autocomplete="off"><button id="chb" class="mb">🗝️ Schatzkammer öffnen</button><button id="again">Neue Pyramide bauen</button><button id="dlb" class="mb">Rangliste</button></div></div>
+<div id="done" hidden><div><h2>Pyramide vollendet!</h2><p id="dp"></p><input id="nm" maxlength="14" placeholder="Dein Name" autocomplete="off"><button id="chb" class="mb">🗝️ Schatzkammer öffnen</button><p id="ifq">Willst du weiterspielen?</p><button id="inf">♾️ Endlos weiterspielen</button><button id="again">Neue Pyramide bauen</button><button id="dlb" class="mb">Rangliste</button></div></div>
 <div id="menu" hidden><div id="mbox"></div></div>
 <div id="lvo" hidden><p id="lvh">Tippe, wenn die Markierung im grünen Feld ist!</p><div id="lvb"><div id="lvz"><i></i></div><div id="lvm"></div></div><div id="lvd">○○○</div></div><div id="fx"></div><div id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -138,19 +138,25 @@ const U=[
 {k:'schm',n:'Schmiede',d:'Schärft die Meißel: +25 % pro Klick und +15 % Steinbrucharbeiter pro Stufe. Braucht Holz',b:600,g:2.4,max:3,req:'holz'},
 {k:'ziegel',n:'Lehmziegel-Ofen',d:'Brennt Ziegel: Häuser im Dorf 25 % billiger, Arbeiter zufriedener',b:900,g:1,max:1},
 {k:'muehle',n:'Ochsen-Mühle',d:'Ochsen mahlen Mehl: die Bäckerei backt doppelt so viel Brot',b:1500,g:1,max:1,req:'brot'},
-{k:'mkt',n:'Marktstand',d:'Händler tauschen Holz, Brot und Bier gegen Gold',b:250,g:1,max:1,req:'holz'}];
+{k:'mkt',n:'Marktstand',d:'Händler tauschen Holz, Brot und Bier gegen Gold',b:250,g:1,max:1,req:'holz'},
+{k:'obel',n:'Obelisk',d:'Ein goldgekrönter Obelisk an der Pyramide: +25 % Gold für jedes Opfer',b:2500,g:1.9,max:4,inf:1},
+{k:'temp',n:'Tempel des Ra',d:'Priester sammeln Gaben: Gold von selbst, jede Stufe mehr',b:4000,g:2.1,max:5,inf:1},
+{k:'sphx',n:'Große Sphinx',d:'Wacht über die Arbeit: Steinbrucharbeiter und Fabriken +50 %',b:9000,g:1,max:1,inf:1},
+{k:'hafen',n:'Nil-Hafen',d:'Handelsschiffe legen jede Minute an und bringen Gold. Jede Stufe ein Schiff mehr',b:6000,g:2.3,max:3,inf:1},
+{k:'gart',n:'Palastgärten',d:'Blühende Gärten: Bäckerei +50 % Brot, die Arbeiter sind zufriedener',b:7000,g:1,max:1,inf:1},
+{k:'grab',n:'Grabkammer',d:'Jede neue Ära bringt zwei Schatztruhen statt einer',b:15000,g:1,max:1,inf:1}];
 const RQ={fab:'holz',arb:'brot',bau:'brot',kam:'brot',eff:'fab'};U.forEach(u=>{if(RQ[u.k])u.req=RQ[u.k]});const LVR={kam:3,seil:3,korn:4,schm:6,ziegel:7,muehle:8,rad:10,mkt:5,arb:1,kran:2,bau:4,holz:2,brot:1,fab:5,seg:6,dorf:7,eff:8,bier:9,pol:3,gra:6,wash:9};U.forEach(u=>u.lvl=LVR[u.k]||0);
 const xpN=n=>Math.round(10*Math.pow(n,1.5)),plv=()=>{let n=1,x=S.xp;while(x>=xpN(n)){x-=xpN(n);n++}return[n,x,xpN(n)]};
 function addXp(v){const a=plv()[0];S.xp+=v*(1+artB('x'));const b=plv()[0];if(b>a){const nu=U.filter(u=>u.lvl>a&&u.lvl<=b).map(u=>u.n);toast('⭐ Level '+b+'!',nu.length?'Freigeschaltet: '+nu.join(', '):'Weiter so, Baumeister!');sfx('done');ui()}}
 const trD=()=>12+8*S.u.cap,capAt=c=>(1+c)*(1+Math.floor(c/5));
-const cost=u=>u.k==='fack'?20:Math.floor(u.b*1.4*(1+S.pres*.2)*Math.pow(u.g+(u.g>1?.18:0),S.u[u.k])*(u.k==='dorf'&&S.u.ziegel?.75:1));
+const cost=u=>u.k==='fack'?20:Math.floor(u.b*1.4*(1+S.pres*.2)*Math.pow(u.g+(u.g>1?.18:0),S.u[u.k])*(u.k==='dorf'&&S.u.ziegel?.75:1)*(u.inf?PT[S.type].m:1));
 const AR=[['ska','🪲','Skarabäus-Amulett','g',.05,0],['kan','🏺','Kanopenkrug','x',.05,0],['fed','🪶','Feder der Maat','s',.05,0],['sal','⚱️','Salbgefäß','w',.05,0],['mei','🔨','Kupfermeißel','h',.1,0],
 ['pap','📜','Papyrus der Weisheit','x',.12,1],['hor','👁️','Auge des Horus','g',.12,1],['bas','🐈','Bastet-Statue','s',.1,1],['ank','☥','Ankh des Lebens','w',.15,1],
 ['kro','👑','Krone des Pharao','g',.25,2],['mas','🎭','Goldene Totenmaske','x',.25,2],['bar','⛵','Sonnenbarke des Ra','w',.3,2]],
 ARN={g:'Gold',x:'XP',s:'Laufen',w:'Arbeiter',h:'Hacken'},ARR=['Gewöhnlich','Selten','Legendär'],ARC=['#cfc6b0','#6fb6ff','#f2b632'];
 const artB=t=>AR.reduce((a,q)=>a+(S.art&&S.art.includes(q[0])&&q[3]===t?q[4]:0),0);
 var smE=1;const pm=()=>1+S.pres*.75,hackV=()=>(1+S.u.hack)*(1+artB('h'))*(1+.25*S.u.schm*smE),cap=()=>(1+S.u.cap)*(1+Math.floor(S.u.cap/5)),spd=()=>(5+S.u.spd*.7)*(1+artB('s'));
-const placeInt=()=>.45/(1+S.u.kran*.35*((S.rope||0)>0?1.3:1)),radK=()=>1+.25*S.u.rad*(S.ev&&S.ev.k==='nil'?2:1),fabRate=()=>S.u.fab*2*Math.pow(1.5,S.u.eff)*radK(),arbRate=()=>S.u.arb*.5*(1+artB('w'))*wkB('a')*(1+.15*S.u.schm*smE);
+const placeInt=()=>.45/(1+S.u.kran*.35*((S.rope||0)>0?1.3:1)),radK=()=>1+.25*S.u.rad*(S.ev&&S.ev.k==='nil'?2:1),fabRate=()=>S.u.fab*2*Math.pow(1.5,S.u.eff)*radK()*(S.u.sphx?1.5:1),arbRate=()=>S.u.arb*.5*(1+artB('w'))*wkB('a')*(1+.15*S.u.schm*smE)*(S.u.sphx?1.5:1);
 const TM=[1,2.5,6,15],tier=()=>S.u.wash?3:S.u.gra?2:S.u.pol?1:0,goldPer=(L,t=tier())=>(2+L*1.5)*(1+.3*S.u.seg)*pm()*TM[t]*PT[S.type].m*.35*(1+artB('g'));
 try{const j=localStorage.getItem('pyr1');if(j){const o=JSON.parse(j);S=Object.assign(S,o);S.u=Object.assign({hack:0,cap:0,spd:0,kran:0,arb:0,fab:0,eff:0,seg:0},o.u)}}catch(e){}
 U.forEach(u=>S.u[u.k]=S.u[u.k]||0);S.bt=S.bt||[];S.ach=S.ach||[];if(S.u.gol&&!S.u.wash)S.u.wash=1;S.clk=S.clk||0;S.scb=S.scb||0;S.cnt=S.cnt||0;S.buff=S.buff||0;S.type=S.type||0;S.run=S.run||0;S.wood=S.wood||0;S.food=S.food||0;S.xp=S.xp??(S.pres*330+S.placed*2);S.hap=S.hap??50;S.beer=S.beer||0;S.art=S.art||[];S.chest=S.chest||0;S.ds=S.ds||0;S.dl=S.dl||'';if(!S.sts){S.sts={p:0,b:S.placed,g:0,bu:[0,0,0,0],be:[0,0,0,0],tb:[0,0,0,0]};(S.bt||[]).forEach((t,i)=>{if(i<S.placed)S.sts.tb[t||0]++})}if(!PT[S.type])S.type=0;gen();
@@ -406,8 +412,8 @@ let si=0,smk=0;
 
 /* ---------- Spiellogik ---------- */
 const fly=[];let pop={q:0,f:0};
-function launch(fp){const n=S.placed+fly.length;if(n>=TOTAL)return false;const f=fp||hero.position;fly.push({i:n,from:new THREE.Vector3(f.x,1.7,f.z),t:0});colorBlock(n,tier());C.thr=1;return true}
-function land(f){const s=slots[f.i];setI(f.i,s.x,s.y,s.z);S.placed++;addXp(2+s.L);const gg=goldPer(s.L,S.bt[f.i]||0)*bm()*eg();S.gold+=gg;S.sts.b++;S.sts.g+=gg;S.sts.tb[S.bt[f.i]||0]++;goldPop(s,gg);puff(s.x,s.y,s.z,5);sfx('land');if(S.placed>=TOTAL){ghost.visible=false;S.cnt++;if(S.run<300)S.fast=1;S.sts.bu[S.type]++;if(!S.sts.be[S.type]||S.run<S.sts.be[S.type])S.sts.be[S.type]=S.run;S.chest++;const E={ty:S.type,n:S.name||'Pharao',t:S.run,g:S.bt.filter(x=>x===3).length,e:S.bt.filter(x=>x===2).length};LB.push(E);if(LB.length>300)LB=LB.slice(-300);lastE=E;saveLB();submit();showDone();save()}}
+function launch(fp){const n=S.placed+fly.length;if(n>=TOTAL)return S.inf?offLaunch(fp):false;const f=fp||hero.position;fly.push({i:n,from:new THREE.Vector3(f.x,1.7,f.z),t:0});colorBlock(n,tier());C.thr=1;return true}
+function land(f){if(f.e){offLand(f);return}const s=slots[f.i];setI(f.i,s.x,s.y,s.z);S.placed++;addXp(2+s.L);const gg=goldPer(s.L,S.bt[f.i]||0)*bm()*eg();S.gold+=gg;S.sts.b++;S.sts.g+=gg;S.sts.tb[S.bt[f.i]||0]++;goldPop(s,gg);puff(s.x,s.y,s.z,5);sfx('land');if(S.placed>=TOTAL){ghost.visible=false;S.cnt++;if(S.run<300)S.fast=1;S.sts.bu[S.type]++;if(!S.sts.be[S.type]||S.run<S.sts.be[S.type])S.sts.be[S.type]=S.run;S.chest++;const E={ty:S.type,n:S.name||'Pharao',t:S.run,g:S.bt.filter(x=>x===3).length,e:S.bt.filter(x=>x===2).length};LB.push(E);if(LB.length>300)LB=LB.slice(-300);lastE=E;saveLB();submit();showDone();save()}}
 function walk(tg,dt){const p=hero.position,dx=tg.x-p.x,dz=tg.z-p.z,d=Math.hypot(dx,dz);if(d<.15)return true;const s=Math.min(d,spd()*dt);p.x+=dx/d*s;p.z+=dz/d*s;let df=Math.atan2(dx,dz)-hero.rotation.y;df=Math.atan2(Math.sin(df),Math.cos(df));hero.rotation.y+=df*Math.min(1,dt*12);C.mv=true;return false}
 let AC=null,lastSfx=0;
 addEventListener('pointerdown',()=>{if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume()});
@@ -463,7 +469,7 @@ setTimeout(()=>{c.classList.remove('sh');c.classList.add('op');const q=rollArt()
 if(q){S.art.push(q[0]);sfx(q[5]===2?'cheer':'perfect');html=`<i>${q[1]}</i><b style='color:${ARC[q[5]]}'>${q[2]}</b><span>${ARR[q[5]]}</span><br>Dauerhaft +${Math.round(q[4]*100)} % ${ARN[q[3]]}`;$('acd').style.borderColor=ARC[q[5]]}
 else{addXp(300);sfx('perfect');html=`<i>📦</i><b>Alles gesammelt!</b><br>Du bekommst 300 XP.`}
 $('acd').innerHTML=html;save();const n=$('m0');n.style.display='';n.textContent=S.chest?'Nächste Truhe':'Weiter';mLast=-1},1100)};
-$('chs').onclick=go;$('cOp').onclick=go;$('m0').onclick=()=>{if(S.chest)menu('chest');else if(S.placed>=TOTAL){$('menu').hidden=true;showDone()}else menu('main')}}
+$('chs').onclick=go;$('cOp').onclick=go;$('m0').onclick=()=>{if(S.chest)menu('chest');else if(S.placed>=TOTAL&&!S.inf){$('menu').hidden=true;showDone()}else menu('main')}}
 const dayRw=d=>({g:Math.round(d*40*pm()),x:d*15,c:d===7});
 function dayMenu(b){const t=dKey();if(S.dl===t){menu('main');return}const n=S.dl===dKey(1)?S.ds+1:1,d=(n-1)%7+1,w=dayRw(d);
 b.innerHTML=`<h2>Tägliche Belohnung</h2><p>${n>1?'🔥 '+n+' Tage in Folge!':'Schön, dass du da bist!'}</p><div class='dg'>${[1,2,3,4,5,6,7].map(i=>{const q=dayRw(i);return`<div class='${i<d?'dn':i===d?'on':''}'><small>Tag ${i}</small><i>${q.c?'🗝️':'🪙'}</i>${q.c?'Truhe':fmt(q.g)}</div>`}).join('')}</div><p class='st'>Heute: ${fmt(w.g)} Gold + ${w.x} XP${w.c?' + Schatztruhe mit Artefakt':''}.<br>Komm morgen wieder, sonst beginnt die Serie neu.</p><button class='mb' id='dC'>Abholen</button>`;
@@ -481,8 +487,8 @@ else{b.innerHTML=`<h2>Pyramide wählen</h2>${PT.map((p,i)=>`<button class='mb pt
 b.querySelectorAll('.pt').forEach(x=>x.onclick=()=>{const i=+x.dataset.i;if(S.placed>0&&conf!==i){conf=i;$('mm').textContent='Noch einmal tippen: '+PT[i].n+' wirklich neu beginnen?';return}conf=-1;newRun(i,0);m.hidden=true});$('m0').onclick=()=>{conf=-1;menu('main')}}}
 $('again').onclick=()=>newRun(S.type,1);$('chb').onclick=()=>{$('done').hidden=true;menu('chest')};$('dlb').onclick=()=>menu('lb');$('mb').onclick=()=>menu('main');
 $('nm').oninput=()=>{S.name=$('nm').value.slice(0,14);if(lastE){lastE.n=S.name||'Pharao';saveLB()}submit()};
-const list=$('list');U.forEach(u=>{const b=document.createElement('button');b.className='row';b.innerHTML='<span class="ic">'+({seil:'🪢',korn:'🌾',schm:'🔨',ziegel:'🟫',muehle:'🐂',rad:'🎡',mkt:'⚖️',hack:'⛏️',cap:'💪',spd:'👡',kran:'🏗️',arb:'👷',fab:'🏭',eff:'⚙️',seg:'🙏',bau:'🧱',pol:'✨',gra:'🎨',holz:'🪓',brot:'🍞',kam:'🐪',hut:'👒',krug:'🏺',wash:'🪙',fack:'🔥',dorf:'🏘️',bier:'🍺'}[u.k]||'•')+'</span><span class="nm">'+u.n+'<em></em></span><span class="ds">'+u.d+'</span><span class="cs"></span>';b.onclick=()=>buy(u);list.append(b);u.el=b;u.lv=b.querySelector('em');u.cs=b.querySelector('.cs')});
-const TABS=[['Träger','fack,hack,cap,spd,hut,krug,kam'],['Bauen','kran,seil,bau,arb,dorf,ziegel,bier'],['Wirtschaft','holz,brot,muehle,korn,fab,eff,rad,mkt,seg'],['Steine','schm,pol,gra,wash']];let curTab=0;
+const list=$('list');U.forEach(u=>{const b=document.createElement('button');b.className='row';b.innerHTML='<span class="ic">'+({seil:'🪢',korn:'🌾',schm:'🔨',ziegel:'🟫',muehle:'🐂',rad:'🎡',mkt:'⚖️',hack:'⛏️',cap:'💪',spd:'👡',kran:'🏗️',arb:'👷',fab:'🏭',eff:'⚙️',seg:'🙏',bau:'🧱',pol:'✨',gra:'🎨',holz:'🪓',brot:'🍞',kam:'🐪',hut:'👒',krug:'🏺',wash:'🪙',fack:'🔥',dorf:'🏘️',bier:'🍺',obel:'🗼',temp:'🏛️',sphx:'🦁',hafen:'⛵',gart:'🌺',grab:'⚱️'}[u.k]||'•')+'</span><span class="nm">'+u.n+'<em></em></span><span class="ds">'+u.d+'</span><span class="cs"></span>';b.onclick=()=>buy(u);list.append(b);u.el=b;u.lv=b.querySelector('em');u.cs=b.querySelector('.cs')});
+const TABS=[['Träger','fack,hack,cap,spd,hut,krug,kam'],['Bauen','kran,seil,bau,arb,dorf,ziegel,bier'],['Wirtschaft','holz,brot,muehle,korn,fab,eff,rad,mkt,seg'],['Steine','schm,pol,gra,wash'],['♾️ Ewig','obel,temp,sphx,hafen,gart,grab']];let curTab=0;
 U.forEach(u=>{u.tab=TABS.findIndex(t=>t[1].split(',').includes(u.k))});
 const tbs=TABS.map((t,i)=>{const b=document.createElement('button');b.textContent=t[0];b.onclick=()=>{curTab=i;ui()};$('tabs').append(b);return b});
 const cm=s=>String(s).replace('.',',');
@@ -528,7 +534,7 @@ if(k==='karawane'){const g=Math.max(20,goldPer(Math.floor(NL/2))*15);S.gold+=g;t
 const e=EV[k];S.ev={k,t:e.t};if(k==='nil')nilCam=3;toast(e.i+' '+e.n,e.d)}
 function evTick(dt){
 if(S.ev){S.ev.t-=dt;if(S.ev.t<=0||!EV[S.ev.k])S.ev=null}
-else if(S.placed>3&&S.placed<TOTAL&&PH.st==='off'&&$('tut').hidden){evNext-=dt;if(evNext<=0){evNext=120+Math.random()*120;startEv()}}
+else if(S.placed>3&&(S.placed<TOTAL||S.inf)&&PH.st==='off'&&$('tut').hidden){evNext-=dt;if(evNext<=0){evNext=120+Math.random()*120;startEv()}}
 const st=S.ev&&S.ev.k==='sturm';sc.fog.near=st?6:70;sc.fog.far=st?60:230;if(st){sc.background.lerp(SAND,.7);sc.fog.color.copy(sc.background)}}
 function evUi(){const ec=$('evc');ec.hidden=!S.ev;if(!S.ev)return;const e=EV[S.ev.k];
 ec.textContent=e.n+' '+Math.ceil(S.ev.t)+' s'+(S.ev.k==='streik'?' · '+strkC()+' Brot zahlen':'');ec.classList.toggle('bad',['sturm','hitze','streik'].includes(S.ev.k))}
@@ -710,7 +716,7 @@ let mat=b.mat;if(b.vc){G.setAttribute('color',new THREE.Float32BufferAttribute(C
 const mm=new THREE.Mesh(G,mat);mm.castShadow=b.it.some(m=>m.castShadow);mm.receiveShadow=true;if(b.it[0].customDepthMaterial)mm.customDepthMaterial=b.it[0].customDepthMaterial;b.it.forEach(m=>g.remove(m));out.push(mm)});
 out.forEach(m=>{m.parent=g;g.children.unshift(m)})}
 function bakeAll(){const L=[];sc.traverse(o=>{if(o.userData&&o.userData.bake)L.push(o)});L.forEach(bake)}
-function prewarm(){const hid=[];sc.traverse(o=>{if(!o.visible){hid.push(o);o.visible=true}});try{R.compile(sc,cam);R.render(sc,cam)}catch(e){}hid.forEach(o=>o.visible=false)}
+function prewarm(){const hid=[];sc.traverse(o=>{if(!o.visible&&!o.isLight){hid.push(o);o.visible=true}});try{R.compile(sc,cam);R.render(sc,cam)}catch(e){}hid.forEach(o=>o.visible=false)}
 /* ---------- Trainingsplatz ---------- */
 const TG=new THREE.Vector3(-12.8,0,15),gym=new THREE.Group();gym.position.copy(TG);gym.rotation.y=.35;gym.scale.setScalar(.85);sc.add(gym);
 {const wd=XM(0x7b5a36,woodT,.9),bk=XM(0x8a6a48,barkT,1,.03),a=(geo,m,x,y,z,p=gym)=>{const o=shade(new THREE.Mesh(geo,typeof m==='number'?M(m):m));o.position.set(x,y,z);p.add(o);return o};
@@ -842,7 +848,7 @@ sc.background=sk;sc.fog.color.copy(sk);hemi.color.copy(sk).lerp(new THREE.Color(
 sun.intensity=h>0?h*1.25:Math.min(.45,-h*3);sun.color.setHex(h<0?0x9fb4ff:h<.25?0xffa060:0xfff0cc);const sd=new THREE.Vector3(Math.cos(a)*.9,Math.max(Math.abs(h),.08),.45).normalize();
 sun.position.copy(tg).addScaledVector(sd,70);sun.target.position.copy(tg);sunBall.position.copy(sd).multiplyScalar(170);sunBall.visible=Math.abs(h)>.02;sunBall.material.color.setHex(h<0?0xe6ecff:0xfff2b0);sunBall.scale.setScalar(h<0?.7:1);stars.material.opacity=clamp(-h*3,0,1);torchTick(h);
 /* Produktion */
-S.wood+=S.u.holz*.6*dt*er()*wkB('l');S.food+=S.u.brot*.5*dt*er()*wkB('k')*(S.u.muehle?2:1);S.rope=(S.rope||0)+S.u.seil*.3*dt*wkB('e');if(S.u.kran&&S.rope>0)S.rope=Math.max(0,S.rope-S.u.kran*.04*dt);{const sw=S.u.schm*.15*dt;smE=1;if(sw>0){if(S.wood>=sw)S.wood-=sw;else smE=.3}}{const c=capR();if(S.wood>c)S.wood=c;if(S.rope>c)S.rope=c;if(S.food>c){S.food=c;if(!S.fullT){S.fullT=1;toast('🌾 Lager voll','Mehr als '+fmt(c)+' Holz oder Brot passt nicht rein. Verkaufe auf dem Markt'+(S.u.korn?'.':' oder baue einen Kornspeicher.'))}}}
+S.wood+=S.u.holz*.6*dt*er()*wkB('l');S.food+=S.u.brot*.5*dt*er()*wkB('k')*(S.u.muehle?2:1)*(S.u.gart?1.5:1);S.rope=(S.rope||0)+S.u.seil*.3*dt*wkB('e');if(S.u.kran&&S.rope>0)S.rope=Math.max(0,S.rope-S.u.kran*.04*dt);{const sw=S.u.schm*.15*dt;smE=1;if(sw>0){if(S.wood>=sw)S.wood-=sw;else smE=.3}}{const c=capR();if(S.wood>c)S.wood=c;if(S.rope>c)S.rope=c;if(S.food>c){S.food=c;if(!S.fullT){S.fullT=1;toast('🌾 Lager voll','Mehr als '+fmt(c)+' Holz oder Brot passt nicht rein. Verkaufe auf dem Markt'+(S.u.korn?'.':' oder baue einen Kornspeicher.'))}}}
 const wn=fabRate()*.25*dt;let wE=1;if(wn>0){if(S.wood>=wn)S.wood-=wn;else{wE=Math.max(.15,S.wood/wn);S.wood=0}}
 const hn=(S.u.arb+S.u.bau+S.u.kam)*.05*dt;let fE=1;if(hn>0){if(S.food>=hn)S.food-=hn;else{fE=Math.max(.25,S.food/hn);S.food=0}}
 vilTick(dt,fE);S.stone+=arbRate()*fE*hm()*dt*bm()*ep()*es();
@@ -863,12 +869,12 @@ const u=hero.userData;C.ph+=C.mv?dt*spd()*2.4:0;C.thr=Math.max(0,C.thr-dt*5);con
 u.legL.rotation.x=sw;u.legR.rotation.x=-sw;const up=C.st==='place'&&C.carry>0?-2.3-C.thr*.5:0;u.armL.rotation.x=up||-sw*.7;u.armR.rotation.x=up||sw*.7;
 hero.position.y=C.mv?Math.abs(Math.sin(C.ph))*.07:0;u.stack.children.forEach((c,i)=>c.visible=i<Math.min(8,C.carry));u.stack.visible=C.carry>0&&C.st!=='place'&&C.st!=='train';if(C.st==='train'){const l=(1-Math.cos(repP*Math.PI*2))/2;u.armL.rotation.x=u.armR.rotation.x=-1.25-l*1.75;hero.position.y=-.05*(1-l)}
 workers.forEach((w,i)=>{w.visible=i<S.u.arb;const t=S.t*5+i*1.3;w.userData.armL.rotation.x=-2.2+Math.sin(t)*1;w.userData.armR.rotation.x=-2.2+Math.sin(t)*1;w.position.y=Math.abs(Math.sin(t))*.04});
-const bn=S.u.bau;if(bn>0&&S.placed+fly.length<TOTAL){bAcc=Math.min(bAcc+bn*.3*wkB('b')*fE*hm()*dt*es(),2);while(bAcc>=1&&S.stone>=1){const w=bld[Math.floor(Math.random()*Math.min(5,bn))];if(launch(w.position)){S.stone-=1;bAcc-=1;w.userData.armL.rotation.x=-2.8}else break}}
+const bn=S.u.bau;if(bn>0&&(S.placed+fly.length<TOTAL||S.inf)){bAcc=Math.min(bAcc+bn*.3*wkB('b')*fE*hm()*dt*es(),2);while(bAcc>=1&&S.stone>=1){const w=bld[Math.floor(Math.random()*Math.min(5,bn))];if(launch(w.position)){S.stone-=1;bAcc-=1;w.userData.armL.rotation.x=-2.8}else break}}
 bld.forEach((w,i)=>{w.visible=i<bn;w.position.set(-4.5+i*2.2,0,SIDE*.51+1.8);const x=w.userData;x.armL.rotation.x+=(-1-x.armL.rotation.x)*Math.min(1,dt*6);x.armR.rotation.x=x.armL.rotation.x});
 cams.forEach((o,i)=>{o.g.visible=i<S.u.kam;if(o.g.visible)camStep(o,i,dt,fE)});
 [lumber,bakery].forEach((h,k)=>{h.visible=S.u[k?'brot':'holz']>0;const w=h.userData.w.userData,t=S.t*(k?3:6);w.armL.rotation.x=-1.6+Math.sin(t)*.9;w.armR.rotation.x=w.armL.rotation.x});
 /* fliegende Blöcke */
-for(let k=fly.length-1;k>=0;k--){const f=fly[k],s=slots[f.i];f.t+=dt/.55;const t=Math.min(f.t,1);setI(f.i,f.from.x+(s.x-f.from.x)*t,f.from.y+(s.y-f.from.y)*t+Math.sin(t*Math.PI)*3,f.from.z+(s.z-f.from.z)*t,1,(1-t)*3);if(f.t>=1){fly.splice(k,1);land(f)}}
+for(let k=fly.length-1;k>=0;k--){const f=fly[k],s=f.e?f.s:slots[f.i];f.t+=dt/.55;const t=Math.min(f.t,1);(f.e?offI:setI)(f.e?f:f.i,f.from.x+(s.x-f.from.x)*t,f.from.y+(s.y-f.from.y)*t+Math.sin(t*Math.PI)*3,f.from.z+(s.z-f.from.z)*t,1,(1-t)*3);if(f.t>=1){fly.splice(k,1);land(f)}}
 /* Effekte */
 pcs.forEach((c,i)=>c.visible=i<Math.floor(S.stone));
 pop.q=Math.max(0,pop.q-dt*4);pop.f=Math.max(0,pop.f-dt*3);quarry.scale.setScalar(1+pop.q*.08);FS.forEach(f=>{f.scale.setScalar(1+Math.min(S.u.fab,10)*.02+Math.sin(pop.f*3)*pop.f*.12);f.children[f.children.length-1].rotation.z-=dt*(fr>0?1+Math.min(fr,10)*.15:0)});
@@ -1087,14 +1093,52 @@ e.innerHTML=(h?'💪 ':'👷 ')+WNM[d[0]]+'<em>'+(h?'Stärke '+lv:'Lv '+lv)+'</e
 cv.addEventListener('pointerup',e=>{if(!pdn||Math.hypot(e.clientX-pdn[0],e.clientY-pdn[1])>12)return;let best=null,bd=55;const v=new THREE.Vector3();WKL.forEach(q=>{if(!wVis(q[1]))return;q[1].getWorldPosition(v);v.y+=1.1;const p=scr(v);if(!p)return;const d=Math.hypot(p[0]-e.clientX,p[1]-e.clientY);if(d<bd){bd=d;best=q}});if(best)wkShow(best);else if(wkS){wkT=Math.min(wkT,.3)}});
 let wkA=0;function wkTick(dt){wkA+=dt;if(wkA>=1){WKL.forEach(q=>{if(q[0]!=='t0'&&wVis(q[1]))S.wn[q[0]][1]+=wkA});wkA=0}
 if(wkS){wkT-=dt;const e=$('wkb');if(wkT<=0||!wVis(wkS[1])||!$('menu').hidden){e.hidden=true;wkS=null;return}const v=new THREE.Vector3();wkS[1].getWorldPosition(v);v.y+=2*(wkS[1].scale.y||1);const p=scr(v);if(!p){e.hidden=true;return}e.hidden=false;e.style.left=p[0]+'px';e.style.top=p[1]+'px';e.style.opacity=wkT<.4?wkT/.4:1}}
+/* ---------- Endlos-Modus ---------- */
+const infM=()=>1+.25*(S.u.obel||0),eraT=()=>30+15*(S.era||0),apx=()=>{const a=slots[TOTAL-1];return{x:a.x,y:a.y+H*1.3,z:a.z}};
+const OFP=[];for(let i=0;i<24;i++){const m=new THREE.Mesh(bGeo,MS[0].material);m.castShadow=true;m.visible=false;sc.add(m);OFP.push(m)}
+function offLaunch(fp){const m=OFP.find(o=>!o.visible);if(!m)return false;const f=fp||hero.position;m.material=MS[tier()].material;m.visible=true;fly.push({e:1,m,s:apx(),from:new THREE.Vector3(f.x,1.7,f.z),t:0});C.thr=1;return true}
+function offI(f,x,y,z,sc2,r){f.m.position.set(x,y,z);f.m.rotation.set(0,r,0)}
+function offLand(f){f.m.visible=false;const s=f.s,gg=goldPer(NL-1)*bm()*eg()*infM();S.gold+=gg;S.sts.b++;S.sts.g+=gg;addXp(2+NL);goldPop(s,gg);puff(s.x,s.y,s.z,4);sfx('land');
+S.eb=(S.eb||0)+1;if(S.eb>=eraT()){S.eb=0;S.era=(S.era||0)+1;const n=S.u.grab?2:1;S.chest=(S.chest||0)+n;sfx('done');toast('♾️ Ära '+(S.era+1)+' beginnt!',(n>1?'Zwei Schatztruhen warten':'Eine Schatztruhe wartet')+' in der Sammlung.')}}
+/* Modelle */
+const IFG={},sand=M(0xd9b27a),sand2=M(0xc49a5e),dark=M(0x3a2a1a),blu=M(0x2a5db0,.6),grn=M(0x4f8a3a,.9),wat=M(0x3a9ad9,.3),plank=M(0x8a6238);
+const ib=(g,geo,m,x,y,z,ry=0)=>{const o=shade(new THREE.Mesh(geo,m));o.position.set(x,y,z);o.rotation.y=ry;g.add(o);return o},ig=k=>{const g=new THREE.Group();g.visible=false;sc.add(g);IFG[k]=g;return g};
+const OBL=[0,1,2,3].map(()=>{const g=new THREE.Group();g.visible=false;sc.add(g);ib(g,new THREE.BoxGeometry(1.7,.5,1.7),sand2,0,.25,0);ib(g,new THREE.CylinderGeometry(.32,.55,6,4,1),sand,0,3.5,0,Math.PI/4);ib(g,new THREE.ConeGeometry(.45,.75,4),goldM,0,6.85,0,Math.PI/4);return g});IFG.obel=OBL[0];
+{const g=ig('temp');g.position.set(2,0,-17);ib(g,new THREE.BoxGeometry(8,.6,6),sand2,0,.3,0);ib(g,new THREE.BoxGeometry(5,.3,1),sand2,0,.15,3.4);
+for(let i=0;i<6;i++)for(const z of[-2.2,2.2])ib(g,new THREE.CylinderGeometry(.32,.38,3.4,10),sand,-3.2+i*1.28,2.3,z);ib(g,new THREE.BoxGeometry(4,3.2,3),sand2,0,2.2,0);ib(g,new THREE.BoxGeometry(.9,1.8,.1),dark,0,1.5,1.52);
+ib(g,new THREE.BoxGeometry(8.4,.5,6.2),sand,0,4.25,0);g.userData.roof=ib(g,new THREE.BoxGeometry(8.5,.22,6.3),goldM,0,4.6,0);g.userData.fl=[-1,1].map(s2=>{const f=new THREE.Group();f.position.set(s2*3.9,0,3.2);g.add(f);ib(f,new THREE.CylinderGeometry(.06,.06,6,6),plank,0,3,0);ib(f,new THREE.BoxGeometry(.04,.9,1.3),blu,0,5.4,.65);return f})}
+{const g=ig('sphx');g.position.set(-16,0,-12);g.rotation.y=Math.PI/2;ib(g,new THREE.BoxGeometry(3,.4,7.4),sand2,0,.2,0);ib(g,new THREE.BoxGeometry(1.9,1.5,4.2),sand,0,1.15,-.6);ib(g,new THREE.BoxGeometry(1.7,1.2,1.3),sand,0,1.4,-2.9);
+for(const x of[-.55,.55])ib(g,new THREE.BoxGeometry(.5,.45,2.2),sand,x,.62,2.3);ib(g,new THREE.BoxGeometry(1.25,1.3,1.1),sand,0,2.55,1.2);ib(g,new THREE.BoxGeometry(1.6,1.2,1.2),blu,0,2.75,.95);ib(g,new THREE.BoxGeometry(1.68,.2,1.28),goldM,0,3.3,.95);ib(g,new THREE.BoxGeometry(.9,.9,.15),sand,0,2.4,1.78);ib(g,new THREE.BoxGeometry(.2,.4,.3),blu,0,1.9,1.75)}
+{const g=ig('hafen');g.position.set(18,0,24);ib(g,new THREE.BoxGeometry(2,.2,7),plank,0,.55,2.5);for(const x of[-.9,.9])for(const z of[0,2.5,5])ib(g,new THREE.CylinderGeometry(.12,.12,1.6,6),plank,x,.2,z);
+g.userData.ships=[0,1,2].map(i=>{const sh=new THREE.Group();sh.position.set(i===1?-3.2:3.2,0,i===2?5.5:2.5);g.add(sh);ib(sh,new THREE.BoxGeometry(1.3,.6,4),plank,0,.45,0);ib(sh,new THREE.BoxGeometry(1,.2,3.4),sand2,0,.8,0);ib(sh,new THREE.CylinderGeometry(.06,.06,3.2,6),plank,0,2.3,0);ib(sh,new THREE.BoxGeometry(.05,1.8,1.9),M(0xf3eee0),0,2.6,0);sh.visible=false;return sh})}
+{const g=ig('gart');g.position.set(15,0,-26);ib(g,new THREE.BoxGeometry(9,.25,9),grn,0,.12,0);ib(g,new THREE.CylinderGeometry(1.8,1.8,.3,24),sand2,0,.2,0);ib(g,new THREE.CylinderGeometry(1.5,1.5,.32,24),wat,0,.22,0);
+for(const[x,z]of[[-3.3,-3.3],[3.3,-3.3],[-3.3,3.3],[3.3,3.3]]){ib(g,new THREE.CylinderGeometry(.12,.16,2.2,6),plank,x,1.2,z);ib(g,new THREE.SphereGeometry(1,10,8),grn,x,2.6,z)}
+const fc=[0xe0457a,0xf2b632,0xffffff,0xb04ae0];for(let i=0;i<16;i++){const a=i/16*6.28;ib(g,new THREE.SphereGeometry(.22,8,6),M(fc[i%4]),Math.cos(a)*2.4,.45,Math.sin(a)*2.4)}}
+{const g=ig('grab');g.position.set(-14,0,-27);ib(g,new THREE.CylinderGeometry(2.6,3.6,2.4,4,1),sand2,0,1.2,0,Math.PI/4);ib(g,new THREE.BoxGeometry(1,1.5,.3),dark,0,.75,2.45);ib(g,new THREE.BoxGeometry(1.4,.25,.4),goldM,0,1.6,2.5);for(const x of[-1.4,1.4])ib(g,new THREE.BoxGeometry(.4,.4,.4),goldM,x,.2,2.9)}
+let hafT=60;
+function infTick(dt){const o=SIDE*.51;[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([a,b],i)=>{const g=OBL[i];g.visible=i<(S.u.obel||0);g.position.set(a*(o+2.6),0,b*(o+2.6))});
+const t=IFG.temp;t.visible=S.u.temp>0;t.position.z=-(o+10);t.userData.roof.visible=S.u.temp>=3;t.userData.fl.forEach(f=>f.visible=S.u.temp>=2);
+IFG.sphx.visible=!!S.u.sphx;IFG.gart.visible=!!S.u.gart;IFG.grab.visible=!!S.u.grab;IFG.hafen.visible=S.u.hafen>0;IFG.hafen.userData.ships.forEach((s2,i)=>{s2.visible=i<S.u.hafen;s2.position.y=Math.sin(S.t*1.3+i)*.05});
+if(S.u.temp)S.gold+=goldPer(NL-1)*.3*S.u.temp*infM()*dt;
+if(S.u.gart&&S.u.dorf)S.hap=Math.min(100,S.hap+dt*.4);
+if(S.u.hafen){hafT-=dt;if(hafT<=0){hafT=60;const g=goldPer(NL-1)*12*S.u.hafen*infM()*eg();S.gold+=g;S.sts.g+=g;sfx('buy');toast('⛵ Handelsschiffe im Hafen','Die Händler zahlen '+fmt(g)+' Gold.')}}}
+{const _up=update;update=function(dt){_up(dt);infTick(dt)}}
+{const _ui=ui;ui=function(){_ui();tbs[4].hidden=!S.inf;if(S.inf){$('pgi').style.width=(S.eb||0)/eraT()*100+'%';$('pgt').textContent='♾️ Endlos · Ära '+((S.era||0)+1)+': '+(S.eb||0)+' / '+eraT()+' Opfer'}}}
+{const _nr=newRun;newRun=function(ty,inc){S.inf=0;S.era=0;S.eb=0;OFP.forEach(m=>m.visible=false);if(curTab===4)curTab=0;_nr(ty,inc)}}
+{const _bu=buy;buy=function(u){const a=S.u[u.k];_bu(u);if(u.inf&&S.u[u.k]>a){sfx('hammer');const g=u.k==='obel'?OBL[S.u.obel-1]:IFG[u.k];infTick(0);focus(g.position,3.5);toast(U.find(v=>v.k===u.k).n+' gebaut',u.d)}}}
+$('inf').onclick=()=>{S.inf=1;S.era=S.era||0;S.eb=S.eb||0;$('done').hidden=true;curTab=4;save();ui();toast('♾️ Endlos-Modus','Jeder weitere Block wird oben auf der Pyramide geopfert und bringt Gold. Neue Gebäude findest du unter „Ewig“.')};
+/* Lichter haengen fest an der Szene: sonst aendert sich beim Kauf die Lichtzahl und alle Shader werden neu gebaut (Ruckler) */
+{const PL=[];sc.traverse(o=>{if(o.isPointLight&&o.parent!==sc)PL.push(o)});const cv=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
+PL.forEach(L=>{const P=L.parent,off=L.position.clone();let iv=L.intensity;P.remove(L);sc.add(L);L.userData.lp=P;L.userData.lo=off;Object.defineProperty(L,'intensity',{get(){return cv(P)?iv:0},set(v){iv=v},configurable:true})});
+const _rr=R.render.bind(R);R.render=(s2,c2)=>{PL.forEach(L=>{const P=L.userData.lp;P.updateWorldMatrix(true,false);L.position.copy(L.userData.lo).applyMatrix4(P.matrixWorld)});_rr(s2,c2)}}
 bakeAll();prewarm();
-{const off=S.lt?(Date.now()-S.lt)/1000:0,rr=arbRate()+fabRate();if(off>120&&rr>0&&S.placed<TOTAL){const g=rr*Math.min(off,S.u.korn?14400:7200)*.5;S.stone+=g;whenFree(()=>toast('🌙 Willkommen zurück!','Deine Arbeiter haben '+fmt(g)+' Steine gesammelt'+(off>(S.u.korn?14400:7200)?' (max. '+(S.u.korn?4:2)+' Std.)':'')+'.'))}}
-if(S.placed>=TOTAL)showDone();const newP=!S.tut&&!S.placed&&!S.cnt&&!S.pres;menu(!newP&&S.dl!==dKey()?'day':'main');setInterval(()=>{if($('menu').hidden&&$('done').hidden&&!TU.on&&PH.st==='off'&&!(newP&&!S.tut)&&S.dl!==dKey())menu('day')},30000);
+{const off=S.lt?(Date.now()-S.lt)/1000:0,rr=arbRate()+fabRate();if(off>120&&rr>0&&(S.placed<TOTAL||S.inf)){const g=rr*Math.min(off,S.u.korn?14400:7200)*.5;S.stone+=g;whenFree(()=>toast('🌙 Willkommen zurück!','Deine Arbeiter haben '+fmt(g)+' Steine gesammelt'+(off>(S.u.korn?14400:7200)?' (max. '+(S.u.korn?4:2)+' Std.)':'')+'.'))}}
+if(S.placed>=TOTAL&&!S.inf)showDone();const newP=!S.tut&&!S.placed&&!S.cnt&&!S.pres;menu(!newP&&S.dl!==dKey()?'day':'main');setInterval(()=>{if($('menu').hidden&&$('done').hidden&&!TU.on&&PH.st==='off'&&!(newP&&!S.tut)&&S.dl!==dKey())menu('day')},30000);
 /* ---------- Imhotep, der Berater ---------- */
 const AV={seen:{},t:0};
 function advTips(){const T=[],L=plv()[0],nt=S.t%360>=240,av=u=>u&&!(u.max&&S.u[u.k]>=u.max)&&L>=u.lvl&&!(u.req&&!S.u[u.req]),uk=k=>U.find(u=>u.k===k),cl=()=>{$('menu').hidden=true},
 bt=(u,why,p,i)=>{if(!av(u))return;const c=cost(u),ok=S.gold>=c;T.push({k:'b_'+u.k,p,i:i||'🛒',t:(ok?'Kaufe jetzt „':'Spare auf „')+u.n+'“',d:why+(ok?'':' · Noch '+fmt(c-S.gold)+' Gold'),a:ok?['Kaufen '+fmt(c),()=>{buy(u);ui()}]:null})};
-if(S.placed>=TOTAL)T.push({k:'done',p:100,i:'🏆',t:'Die Pyramide ist fertig!',d:'Bau eine neue Pyramide: jede bringt dauerhaft mehr Ertrag.',a:['Neue Pyramide',()=>{newRun(S.type,1);cl()}]});
+if(S.placed>=TOTAL&&!S.inf)T.push({k:'done',p:100,i:'🏆',t:'Die Pyramide ist fertig!',d:'Bau eine neue Pyramide: jede bringt dauerhaft mehr Ertrag.',a:['Neue Pyramide',()=>{newRun(S.type,1);cl()}]});
 if(S.ev&&S.ev.k==='streik'){const c=strkC();T.push({k:'strk',p:98,i:'✊',t:'Streik! Die Arbeiter legen die Arbeit nieder',d:S.food>=c?'Zahle '+c+' Brot, dann arbeiten sie weiter.':'Du brauchst '+c+' Brot, hast aber nur '+fmt(S.food)+'. Warte, bis der Streik endet.',a:S.food>=c?['Brot zahlen',()=>{$('evc').click();ui()}]:null})}
 if(LV.st==='ready')T.push({k:'lev',p:95,i:'🪵',t:'Der Hebel ist bereit',d:'Ein schwerer Block wartet. Schaffst du es mit dem Hebel, gibt es eine Belohnung. Beeil dich!',a:['Zum Hebel',()=>{cl();lvStart()}]});
 if(PH.st==='task')T.push({k:'ph',p:94,i:'👑',t:'Der Pharao wartet',d:phTxt()+' Erfülle den Auftrag, dann belohnt er dich.'});
@@ -1110,7 +1154,7 @@ if(nt&&!S.u.fack&&(C.cold||0)>40)bt(uk('fack'),'Dein Träger friert. Mit der Fac
 if(S.u.dorf&&S.hap<40)S.u.bier?T.push({k:'hap',p:70,i:'😟',t:'Die Arbeiter sind unzufrieden ('+Math.round(S.hap)+' %)',d:'Sie arbeiten langsamer. Mehr Brauerei-Stufen machen sie glücklicher.'}):bt(uk('bier'),'Die Arbeiter sind unzufrieden ('+Math.round(S.hap)+' %). Bier hebt die Laune',70,'🍺');
 const tu=['pol','gra','wash'].map(uk).find(u=>!S.u[u.k]&&av(u)),mx={pol:'2,5',gra:'6',wash:'15'};
 if(tu)bt(tu,'Der größte Sprung: ×'+mx[tu.k]+' Gold für jeden Block',S.gold>=cost(tu)?84:50,'💎');
-if(!T.some(x=>x.k.startsWith('b_')&&x.a)){const pr=['arb','fab','bau','hack','kran','spd','eff','seg','rad','schm','kam','dorf','seil','holz','brot'].map(uk).filter(u=>av(u)&&u!==tu).map(u=>[u,cost(u)]).sort((a,b)=>a[1]-b[1]),f=pr.find(x=>x[1]<=S.gold)||pr[0];if(f)bt(f[0],f[0].d,f[1]<=S.gold?75:40)}
+if(!T.some(x=>x.k.startsWith('b_')&&x.a)){const pr=[...(S.inf?['obel','temp','sphx','hafen','gart','grab']:[]),'arb','fab','bau','hack','kran','spd','eff','seg','rad','schm','kam','dorf','seil','holz','brot'].map(uk).filter(u=>av(u)&&u!==tu).map(u=>[u,cost(u)]).sort((a,b)=>a[1]-b[1]),f=pr.find(x=>x[1]<=S.gold)||pr[0];if(f)bt(f[0],f[0].d,f[1]<=S.gold?75:40)}
 {const nu=U.filter(u=>u.lvl>L).sort((a,b)=>a.lvl-b.lvl)[0];if(nu)T.push({k:'lv',p:20,i:'⭐',t:'Ab Level '+nu.lvl+': '+U.filter(u=>u.lvl===nu.lvl).map(u=>u.n).join(', '),d:'Setze Steine auf die Pyramide, das bringt XP.'})}
 if(S.placed<8&&!S.pres)T.push({k:'start',p:30,i:'⛏️',t:'Hau Steine!',d:'Tippe auf „Steine hauen“. Der Träger bringt sie zur Pyramide, jeder Block bringt Gold.'});
 return T.sort((a,b)=>b.p-a.p)}
