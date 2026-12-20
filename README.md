@@ -1,4 +1,4 @@
-# Pyramidenbauer
+# Build a Pyramide
 
 Ein 3D-Idle-Spiel im alten Ägypten: Steine hauen, tragen und Pyramiden bauen.
 
