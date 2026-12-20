@@ -42,5 +42,9 @@ Ein zweites 3D-Spiel im Ordner [`eisdiele/`](eisdiele/index.html), in der Ego-Pe
 - Tag bis zum Sonnenuntergang; Steuerung: ziehen zum Umsehen, WASD oder Joystick zum Laufen, klicken zum Benutzen
 - Hauptmenü und Pausenmenü (Esc oder ☰): Weiterspielen, Speichern, Laden, Einstellungen, Anleitung
 - Einstellungen: Grafikqualität, Sichtfeld, Vignette, FPS, Vollbild, Empfindlichkeit, Y-Achse, Kopfbewegung, Hinweise, Lautstärken (Gesamt, Musik, Effekte, Meer), Schwierigkeit, Autosave
+- Bestellungen mit mehreren Sachen: Kunden nehmen Fertiges schon mit, bezahlen es und warten auf den Rest; falsche Sachen lehnen sie ab
+- Realistischere Badegäste (Knie, Ellbogen, Augen mit Blinzeln, Frisuren, Kleider, Stoffmuster), die winken, aufs Handy schauen und dich ansehen
+- Zweigruppige Siebträgermaschine mit Manometern, Tasten, Dampflanzen und Tassenwärmer; Mühle mit Bohnen, Abklopfbehälter, Tamper
+- Laden mit Schranktüren, Waschbecken, Wanduhr, Bodenmatte, Feuerlöscher und gerahmten Strandbildern an den Wänden
 - Spielstände: 3 Speicherplätze und Autosave im Browser, dazu Export/Import als Spielstand-Code
 - Umgebung: Wolkenhimmel, Steg mit Laternen, Rettungsturm, Strandhäuschen, Beachvolleyball, Schwimmer, Bojenkette, Delfine, Drachen, Spaziergänger, Leuchtturm und Küstenort
