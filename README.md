@@ -33,3 +33,20 @@ Gebaut mit [three.js](https://threejs.org/).
 - **Bessere Texturen**: Endlos-Gebäude aus Steinblöcken wie die Pyramide, Holzplanken am Hafen, Gras in den Gärten; auch Felsen, Kisten, Baumstämme, Boot, Fackeln und Mühlstein haben jetzt Texturen
 - **Sandboden mit Textur**: Körnung, Wellen im Sand und Kiesel, auch auf den Dünen und an den Teichen
 - **Nilufer mit Textur**: grasiger Uferstreifen am Wasser und nasser Sand dahinter
+
+---
+
+# Einsatzzone Derby (Polizei Tower Defense)
+
+Ein 3D-Tower-Defense-Spiel im Ordner [`polizei/`](polizei/index.html): Als Einsatzleitung stellst du Polizeieinheiten an der Straße auf und hältst randalierende Hooligans vor dem Stadion auf. Die Hooligans werden nicht verletzt, sondern festgenommen.
+
+**Spielen:** `polizei/index.html` im Browser öffnen (mit GitHub Pages auch online).
+
+- **Bewegliche Kamera:** Linke Maustaste ziehen = schieben, rechte Maustaste = drehen/neigen, Mausrad = Zoom, WASD/Q/E/R/F, Touch mit ein und zwei Fingern
+- **Animierte 3D-Menschen:** gehen, rennen, zielen, schießen mit Rückstoß und Mündungsfeuer, schlagen mit dem Schlagstock, werfen Bengalos und knien bei der Festnahme
+- **6 Einheiten:** Streifenpolizist, Bereitschaftspolizei (Schild und Schlagstock), SEK-Schütze, Reizgas-Trupp, Wasserwerfer (Fahrzeug) und Polizeihubschrauber mit Suchscheinwerfer, jeweils 4 Ausbildungsstufen und Zielwahl
+- **6 Gegnertypen:** Hooligan, Ultra mit Fahne, Schläger, Pyro-Werfer (blendet Einheiten), Schwarzer Block (gepanzert), Anführer mit Megafon
+- **5 Level:** Stadionvorplatz, Altstadt, Hauptbahnhof, Stadtpark und Derby-Nacht, bei Tag, Abend, bewölkt und nachts mit Laternen und Flutlicht
+- **Laptop-Shop:** realistischer Laptop mit Beschaffungsportal, um mit dem Etat neue Truppen und Ausrüstung (Schaden, Reichweite, Startgeld, Ordnung, Ausbildungsrabatt, Zulage) zu kaufen
+- **Hauptmenü** mit 3 Speicherständen, Speichern mitten im Einsatz, Einstellungen (Grafik, Schatten, Lautstärke, Kamera) und Hilfe
+- Klänge (Schüsse, Sirene, Wasser, Fangesänge) werden live im Browser erzeugt

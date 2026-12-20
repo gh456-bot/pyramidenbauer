@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Einsatzzone Derby</title>
+<meta name="claude:search" content="Ein 3D-Tower-Defense-Spiel: Als Einsatzleitung der Polizei stellst du Streifenbeamte, Bereitschaftspolizei, SEK, Tränengas-Trupps, Wasserwerfer und einen Hubschrauber entlang der Straße auf, um randalierende Hooligans vor dem Stadion aufzuhalten. Frei drehbare Kamera, animierte 3D-Figuren, fünf Level bei Tag und Nacht, ein Laptop mit Beschaffungs-Shop für neue Truppen und Ausrüstung, Hauptmenü mit Speicherständen und Einstellungen.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="loading">
+  <div class="lw">
+    <h1>Einsatzzone Derby</h1>
+    <p id="ldt">Lade 3D-Engine …</p>
+    <div class="lbar"><i id="ldb"></i></div>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div class="hrow">
+    <div class="pill" title="Einsatzmittel"><span class="ico">€</span><b id="hMoney">0</b></div>
+    <div class="pill" title="Ordnung – sinkt, wenn Hooligans durchkommen"><span class="ico shield"></span><b id="hLives">20</b></div>
+    <div class="pill" title="Welle"><span class="lbl">Welle</span><b id="hWave">0/0</b></div>
+    <div class="pill lvlname" id="hLevel">Level</div>
+    <div class="sp"></div>
+    <button class="hb" id="bNext" title="Nächste Welle starten (Leertaste)">Welle starten</button>
+    <button class="hb sq" id="bSpeed" title="Spieltempo (T)">1×</button>
+    <button class="hb sq" id="bLaptop" title="Laptop: Beschaffungs-Shop (L)"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 5h16v10H4zM2 17h20l-1.5 2h-17z"/></svg></button>
+    <button class="hb sq" id="bPause" title="Pause / Menü (Esc)"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+  </div>
+  <div id="waveInfo"></div>
+</div>
+
+<div id="tray" class="hidden"></div>
+
+<div id="selPanel" class="hidden"></div>
+<div id="toast"></div>
+<div id="fx"></div>
+<div id="banner"></div>
+
+<!-- Hauptmenü -->
+<div id="menu" class="screen">
+  <div class="mwrap">
+    <div class="brand">
+      <div class="badge"><svg viewBox="0 0 64 72"><path d="M32 2 60 12v22c0 18-12 30-28 36C16 64 4 52 4 34V12z" fill="#0f3a7a" stroke="#c9d6ea" stroke-width="3"/><path d="M32 16l4.5 9.5 10.5 1.2-7.8 7.2 2.2 10.3L32 39l-9.4 5.2 2.2-10.3-7.8-7.2 10.5-1.2z" fill="#f4f6fb"/></svg></div>
+      <div>
+        <h1>Einsatzzone Derby</h1>
+        <p class="sub">Polizei Tower Defense · Halte die Hooligans vor dem Stadion auf</p>
+      </div>
+    </div>
+    <nav class="mbtns">
+      <button class="mb primary" id="mContinue">Weiterspielen</button>
+      <button class="mb" id="mPlay">Level wählen</button>
+      <button class="mb" id="mShop">Laptop · Beschaffung</button>
+      <button class="mb" id="mSlots">Speicherstände</button>
+      <button class="mb" id="mSettings">Einstellungen</button>
+      <button class="mb" id="mHelp">Steuerung &amp; Hilfe</button>
+    </nav>
+    <p class="slotline" id="slotLine"></p>
+  </div>
+</div>
+
+<!-- Level-Auswahl -->
+<div id="levels" class="screen hidden">
+  <div class="panel wide">
+    <div class="ph"><h2>Einsatzorte</h2><button class="x" data-back>Zurück</button></div>
+    <div id="levelGrid" class="lgrid"></div>
+  </div>
+</div>
+
+<!-- Speicherstände -->
+<div id="slots" class="screen hidden">
+  <div class="panel">
+    <div class="ph"><h2>Speicherstände</h2><button class="x" data-back>Zurück</button></div>
+    <div id="slotList"></div>
+    <p class="hint">Fortschritt wird nach jedem Level automatisch gespeichert. Im Pausemenü kannst du auch mitten im Einsatz speichern.</p>
+  </div>
+</div>
+
+<!-- Einstellungen -->
+<div id="settings" class="screen hidden">
+  <div class="panel">
+    <div class="ph"><h2>Einstellungen</h2><button class="x" data-back>Zurück</button></div>
+    <div class="set">
+      <label for="sQuality">Grafikqualität</label>
+      <select id="sQuality"><option value="0">Niedrig</option><option value="1">Mittel</option><option value="2">Hoch</option><option value="3">Ultra</option></select>
+      <label for="sShadows">Schatten</label>
+      <select id="sShadows"><option value="0">Aus</option><option value="1">Weich</option></select>
+      <label for="sSfx">Effekte</label>
+      <input type="range" id="sSfx" min="0" max="100">
+      <label for="sAmb">Fangesänge &amp; Umgebung</label>
+      <input type="range" id="sAmb" min="0" max="100">
+      <label for="sCam">Kamera-Tempo</label>
+      <input type="range" id="sCam" min="30" max="200">
+      <label for="sInv">Kamera invertieren</label>
+      <select id="sInv"><option value="0">Nein</option><option value="1">Ja</option></select>
+      <label for="sNums">Treffer-Zahlen</label>
+      <select id="sNums"><option value="1">Anzeigen</option><option value="0">Aus</option></select>
+      <label for="sFps">Bildrate anzeigen</label>
+      <select id="sFps"><option value="0">Nein</option><option value="1">Ja</option></select>
+    </div>
+  </div>
+</div>
+
+<!-- Hilfe -->
+<div id="help" class="screen hidden">
+  <div class="panel">
+    <div class="ph"><h2>Steuerung &amp; Hilfe</h2><button class="x" data-back>Zurück</button></div>
+    <div class="helpgrid">
+      <div><b>Kamera drehen</b><span>Rechte Maustaste ziehen · Q / E · zwei Finger drehen</span></div>
+      <div><b>Kamera schieben</b><span>Linke Maustaste ziehen · W A S D / Pfeiltasten · ein Finger</span></div>
+      <div><b>Zoomen</b><span>Mausrad · Z / X · Finger spreizen</span></div>
+      <div><b>Neigen</b><span>R / F · rechte Maustaste hoch/runter · zwei Finger hoch/runter</span></div>
+      <div><b>Einheit setzen</b><span>Einheit unten wählen (1–6), dann auf ein grünes Feld neben der Straße klicken</span></div>
+      <div><b>Einheit verbessern</b><span>Einheit anklicken → Ausbilden, Zielwahl oder Abziehen</span></div>
+      <div><b>Welle starten</b><span>Leertaste · früh starten gibt Bonus-Einsatzmittel · T ändert das Tempo</span></div>
+      <div><b>Laptop</b><span>L · neue Truppen und Ausrüstung mit dem Etat kaufen</span></div>
+    </div>
+    <p class="hint">Die Hooligans werden nicht verletzt, sondern festgenommen: Jede Einheit setzt Gummigeschosse, Schlagstock, Reizgas oder Wasser ein, bis der Widerstand gebrochen ist. Kommen sie am Ziel an, sinkt die Ordnung. Bei 0 ist der Einsatz gescheitert.</p>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause" class="screen hidden">
+  <div class="panel narrow">
+    <div class="ph"><h2>Pause</h2></div>
+    <nav class="mbtns">
+      <button class="mb primary" id="pResume">Weiter</button>
+      <button class="mb" id="pSave">Einsatz speichern</button>
+      <button class="mb" id="pSettings">Einstellungen</button>
+      <button class="mb" id="pRestart">Level neu starten</button>
+      <button class="mb" id="pQuit">Hauptmenü</button>
+    </nav>
+  </div>
+</div>
+
+<!-- Ergebnis -->
+<div id="result" class="screen hidden">
+  <div class="panel narrow center">
+    <h2 id="rTitle">Einsatz erfolgreich</h2>
+    <div class="stars" id="rStars"></div>
+    <p id="rText"></p>
+    <nav class="mbtns">
+      <button class="mb primary" id="rNext">Nächstes Level</button>
+      <button class="mb" id="rRetry">Nochmal</button>
+      <button class="mb" id="rShop">Laptop · Beschaffung</button>
+      <button class="mb" id="rMenu">Hauptmenü</button>
+    </nav>
+  </div>
+</div>
+
+<!-- Dialog -->
+<div id="dialog" class="screen hidden">
+  <div class="panel narrow center">
+    <h2 id="dTitle"></h2>
+    <p id="dText"></p>
+    <input id="dInput" class="hidden" maxlength="24">
+    <nav class="mbtns row"><button class="mb primary" id="dOk">OK</button><button class="mb" id="dCancel">Abbrechen</button></nav>
+  </div>
+</div>
+
+<!-- Laptop -->
+<div id="laptopWrap" class="hidden">
+  <div class="desk"></div>
+  <div class="laptop" id="laptop">
+    <div class="lid">
+      <div class="bezel">
+        <i class="cam"></i>
+        <div class="scr" id="scr">
+          <div class="os">
+            <div class="win">
+              <div class="wtop">
+                <div class="dots"><i></i><i></i><i></i></div>
+                <div class="tabs"><span class="tab on">Beschaffung · Einsatzmittel</span><span class="tab">Lagebild</span></div>
+              </div>
+              <div class="addr"><span class="lock"></span>beschaffung.einsatz.intern/shop<span class="ref">⟳</span></div>
+              <div class="wbody">
+                <header class="shead">
+                  <div class="sbrand"><svg viewBox="0 0 64 72" width="26" height="30"><path d="M32 2 60 12v22c0 18-12 30-28 36C16 64 4 52 4 34V12z" fill="#0f3a7a"/><path d="M32 16l4.5 9.5 10.5 1.2-7.8 7.2 2.2 10.3L32 39l-9.4 5.2 2.2-10.3-7.8-7.2 10.5-1.2z" fill="#fff"/></svg><div><b>Beschaffungsportal</b><small>Einsatzleitung · Stadionlage</small></div></div>
+                  <div class="sbud">Etat <b id="shopBudget">0 €</b></div>
+                </header>
+                <div class="snav" id="shopNav">
+                  <button class="on" data-tab="units">Truppen</button>
+                  <button data-tab="gear">Ausrüstung</button>
+                  <button data-tab="stats">Akte</button>
+                </div>
+                <div class="sgrid" id="shopGrid"></div>
+              </div>
+            </div>
+            <div class="taskbar">
+              <span class="start"></span><span class="tbi on"></span><span class="tbi"></span><span class="tbi"></span>
+              <span class="tsp"></span>
+              <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M12 18l3-4a5 5 0 00-6 0zm-6-8l2 2a8 8 0 018 0l2-2a11 11 0 00-12 0zm-4-4l2 2a14 14 0 0116 0l2-2A17 17 0 002 6z"/></svg>
+              <span class="bat"><i></i></span>
+              <span id="clock">12:00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="lidlogo"></div>
+    </div>
+    <div class="hinge"></div>
+    <div class="deck">
+      <div class="kb" id="kb"></div>
+      <div class="pad"></div>
+    </div>
+    <div class="front"><i></i></div>
+  </div>
+  <button class="closeLap" id="lapClose">Laptop zuklappen</button>
+</div>
+
+<div id="fps" class="hidden"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/models.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
