@@ -40,3 +40,7 @@ Ein zweites 3D-Spiel im Ordner [`eisdiele/`](eisdiele/index.html), in der Ego-Pe
 - PC im Wagen zum Anklicken: Einkauf, Kasse, Bäckerei, Radio, Bewertungen, Hilfe
 - Kunden bestellen eine oder mehrere Sachen mit Extrawünschen; Geduld, Trinkgeld, Sterne
 - Tag bis zum Sonnenuntergang; Steuerung: ziehen zum Umsehen, WASD oder Joystick zum Laufen, klicken zum Benutzen
+- Hauptmenü und Pausenmenü (Esc oder ☰): Weiterspielen, Speichern, Laden, Einstellungen, Anleitung
+- Einstellungen: Grafikqualität, Sichtfeld, Vignette, FPS, Vollbild, Empfindlichkeit, Y-Achse, Kopfbewegung, Hinweise, Lautstärken (Gesamt, Musik, Effekte, Meer), Schwierigkeit, Autosave
+- Spielstände: 3 Speicherplätze und Autosave im Browser, dazu Export/Import als Spielstand-Code
+- Umgebung: Wolkenhimmel, Steg mit Laternen, Rettungsturm, Strandhäuschen, Beachvolleyball, Schwimmer, Bojenkette, Delfine, Drachen, Spaziergänger, Leuchtturm und Küstenort
