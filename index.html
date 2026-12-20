@@ -790,7 +790,7 @@ const lvW=[0,1].map(k=>{const w=mkChar(0xb5503c,[0xf3ead2,0x3fb8af][k],.9);w.use
 const LV={st:'wait',t:75,m:0,d:1,z0:.4,zw:.22,n:0,hits:0,a:0,end:0};
 function lvReady(){if(S.placed>=TOTAL)return;LV.st='ready';LV.t=45;LV.n=0;LV.hits=0;lvBlk.position.y=.55;lvBlk.rotation.set(0,0,0);wedges.forEach(w=>w.visible=false);
 lev.position.set(-SIDE*.51-2.4,0,-1.2);lev.rotation.y=Math.PI/2;lev.visible=true;$('lvc').hidden=false;sfx('horn');toast('🪵 Schwerer Block','Ein riesiger Block wartet. Tippe oben auf „Hebel bereit“!')}
-function lvStart(){if(LV.st!=='ready')return;LV.st='play';LV.m=0;LV.d=1;LV.r=[];lvZone();$('lvc').hidden=true;$('lvo').hidden=false;$('lvd').textContent='○○○';$('lvh').textContent='Tippe, wenn die Markierung im grünen Feld ist!';focus(lev.position.clone().add(new THREE.Vector3(0,0,-2)),1);FP.copy(lev.position).add(new THREE.Vector3(0,.6,-2.2));sfx('creak')}
+function lvStart(){if(LV.st!=='ready')return;LV.cam=LV.cam||[rad,el,az];LV.st='play';LV.m=0;LV.d=1;LV.r=[];lvZone();$('lvc').hidden=true;$('lvo').hidden=false;$('lvd').textContent='○○○';$('lvh').textContent='Tippe, wenn die Markierung im grünen Feld ist!';focus(lev.position.clone().add(new THREE.Vector3(0,0,-2)),1);FP.copy(lev.position).add(new THREE.Vector3(0,.6,-2.2));sfx('creak')}
 function lvZone(){LV.zw=.24-LV.n*.04;LV.z0=.08+Math.random()*(.84-LV.zw);const z=$('lvz');z.style.left=LV.z0*100+'%';z.style.width=LV.zw*100+'%'}
 function lvPush(){if(LV.st!=='play'||LV.a>.3)return;const c=LV.z0+LV.zw/2,ok=Math.abs(LV.m-c)<=LV.zw/2,perf=Math.abs(LV.m-c)<=LV.zw*.15;LV.a=1;LV.ok=ok;
 if(ok){wedges[LV.hits].visible=true;LV.hits++;sfx('lever');if(perf)sfx('perfect');$('lvh').textContent=perf?'Perfekt!':'Gut gemacht!'}else{sfx('slip');$('lvh').textContent='Abgerutscht!'}
@@ -798,7 +798,7 @@ LV.n++;const d=$('lvd');LV.r.push(ok?'●':'✕');d.textContent=LV.r.join('')+'�
 if(LV.n>=3){LV.st='end';addXp(LV.hits*5);LV.end=2.2;const g=goldPer(Math.floor(NL*.6))*bm()*(LV.hits*6+(LV.hits===3?12:0));if(g>0){S.gold+=g;goldPop({x:lev.position.x,y:1.6,z:lev.position.z},g)}
 if(LV.hits===3){S.lvp=1;setTimeout(()=>{sfx('done');sfx('cheer')},400);toast('🪵 Meisterhaft!','Alle drei Stöße perfekt: +'+fmt(g)+' Gold')}else toast('🪵 Block bewegt',LV.hits+' von 3 Stößen geschafft: +'+fmt(g)+' Gold');ui()}else setTimeout(lvZone,350)}
 $('lvc').onclick=lvStart;$('lvo').addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();lvPush()});addEventListener('keydown',e=>{if(e.code==='Space'&&LV.st==='play'){e.preventDefault();lvPush()}});
-function levTick(dt){if(LV.st==='wait'){if(S.placed>=5&&S.placed<TOTAL&&!S.ev&&PH.st==='off'){LV.t-=dt;if(LV.t<=0)lvReady()}return}
+function levTick(dt){if(LV.cam&&LV.st!=='play'&&LV.st!=='end'){if(ptr.size){LV.cam=null}else{const c=LV.cam,k=Math.min(1,dt*1.6);rad+=(c[0]-rad)*k;el+=(c[1]-el)*k;az+=Math.atan2(Math.sin(c[2]-az),Math.cos(c[2]-az))*k;idle=0;if(Math.abs(c[0]-rad)<.05&&Math.abs(c[1]-el)<.004)LV.cam=null}}if(LV.st==='wait'){if(S.placed>=5&&S.placed<TOTAL&&!S.ev&&PH.st==='off'){LV.t-=dt;if(LV.t<=0)lvReady()}return}
 if(LV.st==='ready'){LV.t-=dt;if(LV.t<=0||S.placed>=TOTAL){LV.st='wait';LV.t=90;lev.visible=false;$('lvc').hidden=true}}
 if(LV.st==='play'||LV.st==='end'){const k=Math.min(1,dt*2.2);az+=Math.atan2(Math.sin(-Math.PI/2-az),Math.cos(-Math.PI/2-az))*k;el+=(.42-el)*k;rad+=(12-rad)*k;idle=0}
 if(LV.st==='play'){LV.m+=LV.d*dt*(.9+LV.n*.35);if(LV.m>1){LV.m=1;LV.d=-1}if(LV.m<0){LV.m=0;LV.d=1}$('lvm').style.left=LV.m*100+'%'}
