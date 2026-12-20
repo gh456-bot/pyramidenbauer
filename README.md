@@ -27,3 +27,15 @@ Gebaut mit [three.js](https://threejs.org/).
 - **Abhängigkeiten**: Steinfabrik braucht Holzfäller, Arbeiter brauchen die Bäckerei
 - **Werkstätten**: Schmiede, Ochsen-Mühle, Lehmziegel-Ofen, Kornspeicher und Seilerei (neuer Rohstoff Seile)
 - **Arbeiter mit Namen und Level** zum Antippen
+
+---
+
+# Gelato Mare – Eiswagen am Strand
+
+Ein zweites 3D-Spiel im Ordner [`eisdiele/`](eisdiele/index.html): Du verkaufst aus einem Foodtruck am Strand Eis, Kuchen aus der Kuchentheke und Kaffee.
+
+- Kunden stellen sich an und bestellen eine oder mehrere Sachen
+- Eis in Waffel oder Becher, bis zu 3 Kugeln, Toppings
+- Kuchentheke mit Stücken, die weniger werden – neu backen kostet Geld
+- Kaffee braucht Zeit zum Brühen; Extrawünsche wie Hafermilch, Extra Shot, Zucker, Karamell, Sahne
+- Geduld, Trinkgeld und Sterne; Tag bis zum Sonnenuntergang, danach Einkauf von Sorten und Upgrades
