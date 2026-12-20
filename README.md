@@ -18,3 +18,10 @@ Ein 3D-Idle-Spiel im alten Ägypten: Steine hauen, tragen und Pyramiden bauen.
 - Einstellungen und Controller-Unterstützung (z. B. PS5)
 
 Gebaut mit [three.js](https://threejs.org/).
+
+### Neu
+- **Wochenaufgaben**: 3 Aufgaben pro Woche, Bonus-Schatztruhe
+- **Marktstand**: Holz, Brot und Bier gegen Gold tauschen, Preise ändern sich jede Minute
+- **Wasserrad am Nil**: treibt die Fabriken an, bei Nilflut doppelt
+- **Bambus-Fließbänder** mit rollenden Bambusrollen
+- **Abhängigkeiten**: Steinfabrik braucht Holzfäller, Arbeiter brauchen die Bäckerei
