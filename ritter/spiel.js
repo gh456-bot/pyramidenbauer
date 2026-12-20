@@ -99,6 +99,81 @@ const outdoor = new THREE.Group(); scene.add(outdoor);
 const GB = new THREE.BoxGeometry(1, 1, 1);
 const MC = {};
 function mat(c) { return MC[c] || (MC[c] = new THREE.MeshLambertMaterial({ color: c })); }
+
+// ================= Prozedurale Texturen (Steinquader, Fels, Pflaster, Gras) =================
+function cnv(n) { const c = document.createElement('canvas'); c.width = c.height = n; return c; }
+function toTex(c) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; }
+function grain(ctx, n, amt) { const d = ctx.getImageData(0, 0, n, n), a = d.data; for (let i = 0; i < a.length; i += 4) { const v = (Math.random() - .5) * amt; a[i] += v; a[i + 1] += v; a[i + 2] += v; } ctx.putImageData(d, 0, 0); }
+// Mauerwerk: Quader in Reihen, eingekerbte Mörtelfugen, Kanten hell/dunkel wie gemeißelt
+function stoneTex() {
+  const n = 512, c = cnv(n), x = c.getContext('2d'), rh = 64;
+  x.fillStyle = 'rgb(70,68,64)'; x.fillRect(0, 0, n, n);
+  for (let r = 0; r < n / rh; r++) {
+    const ws = []; let sum = 0; while (sum < n - 60) { const w = 70 + Math.random() * 90; ws.push(w); sum += w; }
+    const k = n / sum, off = Math.random() * n; let xx = 0;
+    for (const w0 of ws) {
+      const w = w0 * k, v = 150 + Math.random() * 60, y = r * rh;
+      for (const sx of [xx + off - n, xx + off]) {
+        const L = sx + 3, T = y + 3, W_ = w - 6, H_ = rh - 6;
+        x.fillStyle = `rgb(${v},${v},${v - 4})`; x.fillRect(L, T, W_, H_);
+        x.fillStyle = `rgba(255,255,250,.28)`; x.fillRect(L, T, W_, 4); x.fillRect(L, T, 3, H_);
+        x.fillStyle = `rgba(0,0,0,.38)`; x.fillRect(L, T + H_ - 5, W_, 5); x.fillRect(L + W_ - 4, T, 4, H_);
+        for (let i = 0; i < 6; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},.07)`; x.beginPath(); x.arc(L + Math.random() * W_, T + Math.random() * H_, 4 + Math.random() * 12, 0, TAU); x.fill(); }
+        if (Math.random() < .35) { x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 1.5; x.beginPath(); let px = L + Math.random() * W_, py = T + 2; x.moveTo(px, py); for (let i = 0; i < 4; i++) { px += (Math.random() - .5) * 18; py += H_ / 4; x.lineTo(px, py); } x.stroke(); }
+      }
+      xx += w;
+    }
+  }
+  grain(x, n, 26); return toTex(c);
+}
+// Voronoi-Zellen, kachelbar: für Fels mit Rissen und für Kopfsteinpflaster
+function voronoiTex(cells, crack, round) {
+  const n = 256, c = cnv(n), x = c.getContext('2d'), img = x.createImageData(n, n), a = img.data;
+  const P = []; for (let i = 0; i < cells; i++) P.push([Math.random() * n, Math.random() * n, 120 + Math.random() * 90]);
+  for (let py = 0; py < n; py++) for (let px = 0; px < n; px++) {
+    let d1 = 1e9, d2 = 1e9, sh = 0;
+    for (const p of P) for (let ox = -n; ox <= n; ox += n) for (let oy = -n; oy <= n; oy += n) {
+      const dx = px - p[0] - ox, dy = py - p[1] - oy, d = dx * dx + dy * dy;
+      if (d < d1) { d2 = d1; d1 = d; sh = p[2]; } else if (d < d2) d2 = d;
+    }
+    const e = Math.sqrt(d2) - Math.sqrt(d1);
+    let v = sh;
+    if (round) v *= 1.15 - Math.min(1, Math.sqrt(d1) / (n / Math.sqrt(cells))) * .55;
+    v *= e < crack ? .25 + .75 * e / crack : 1;
+    const i = (py * n + px) * 4; a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255;
+  }
+  x.putImageData(img, 0, 0); grain(x, n, 30); return toTex(c);
+}
+function grassTex() {
+  const n = 256, c = cnv(n), x = c.getContext('2d');
+  x.fillStyle = 'rgb(175,175,175)'; x.fillRect(0, 0, n, n);
+  for (let i = 0; i < 900; i++) { const v = 120 + Math.random() * 110, px = Math.random() * n, py = Math.random() * n, r = 6 + Math.random() * 18; x.fillStyle = `rgba(${v},${v},${v},.18)`; for (const ox of [0, -n, n]) for (const oy of [0, -n, n]) { x.beginPath(); x.arc(px + ox, py + oy, r, 0, TAU); x.fill(); } }
+  for (let i = 0; i < 5000; i++) { const v = Math.random() < .5 ? 90 + Math.random() * 50 : 210 + Math.random() * 45, px = Math.random() * n, py = Math.random() * n, h = 3 + Math.random() * 6, lean = (Math.random() - .5) * 4; x.strokeStyle = `rgba(${v},${v},${v},.55)`; x.lineWidth = 1; x.beginPath(); x.moveTo(px, py); x.lineTo(px + lean, py - h); x.stroke(); }
+  grain(x, n, 20); return toTex(c);
+}
+const TX = { stone: stoneTex(), rock: voronoiTex(26, 3.5, false), cobble: voronoiTex(70, 2.8, true), grass: grassTex() };
+// Triplanare Projektion in Weltkoordinaten: braucht keine UVs, funktioniert auch für zusammengefasste und instanzierte Meshes
+const TRI_V = `#include <begin_vertex>
+  vec4 tP = vec4(transformed, 1.0); vec3 tN = objectNormal;
+  #ifdef USE_INSTANCING
+  tP = instanceMatrix * tP; tN = mat3(instanceMatrix) * tN;
+  #endif
+  vWP = (modelMatrix * tP).xyz; vWN = normalize(mat3(modelMatrix) * tN);`;
+const TRI_F = `vec3 tri(sampler2D t, float s) { vec3 b = pow(abs(normalize(vWN)), vec3(4.0)); b /= (b.x + b.y + b.z);
+  return texture2D(t, vWP.zy * s).rgb * b.x + texture2D(t, vWP.xz * s).rgb * b.y + texture2D(t, vWP.xy * s).rgb * b.z; }`;
+function triMat(c, tex, scale, str) {
+  const m = new THREE.MeshLambertMaterial({ color: c });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.tTex = { value: tex }; sh.uniforms.tScale = { value: scale }; sh.uniforms.tStr = { value: str };
+    sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', TRI_V);
+    sh.fragmentShader = 'uniform sampler2D tTex; uniform float tScale; uniform float tStr; varying vec3 vWP; varying vec3 vWN;\n' + TRI_F + '\n' +
+      sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(1.0), tri(tTex, tScale) * 1.3, tStr);');
+  };
+  return m;
+}
+const stoneMat = c => MC['s' + c] || (MC['s' + c] = triMat(c, TX.stone, .25, .9));
+const rockMat = c => MC['r' + c] || (MC['r' + c] = triMat(c, TX.rock, .22, .85));
+const cobbleMat = c => MC['c' + c] || (MC['c' + c] = triMat(c, TX.cobble, .75, .6));
 function bx(w, h, d, c, x, y, z, parent, cast = true) {
   const m = new THREE.Mesh(GB, typeof c === 'number' ? mat(c) : c);
   m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true;
@@ -171,7 +246,7 @@ function buildTerrain() {
   const pos = geo.attributes.position, R = N + 1;
   for (let i = 0; i < pos.count; i++) { const h = flatH(pos.getX(i), pos.getZ(i)); pos.setY(i, h); G[i] = h; }
   const cols = new Float32Array(pos.count * 3);
-  terrainColors = new Uint8ClampedArray(pos.count * 4);
+  terrainColors = new Uint8ClampedArray(pos.count * 4); const roadM = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), h = G[i], ix = i % R, iz = (i / R) | 0;
     const hx = G[Math.min(ix + 1, N) + iz * R] - G[Math.max(ix - 1, 0) + iz * R], hz = G[ix + Math.min(iz + 1, N) * R] - G[ix + Math.max(iz - 1, 0) * R];
@@ -185,6 +260,7 @@ function buildTerrain() {
     vcol.lerp(C_ROCK, clamp(rock, 0, 1));
     if (h > 70) vcol.lerp(C_SNOW, clamp((h - 70) / 8, 0, 1));
     const rd = roadDist(x, z); if (rd < 4) vcol.lerp(C_ROAD, clamp((4 - rd) / 2.2, 0, .9));
+    roadM[i] = Math.max(clamp((4.2 - rd) / 2.5, 0, 1), clamp((16 - Math.hypot(x - LOC.dorf.x, z - LOC.dorf.z)) / 4, 0, 1));
     for (const k of ['eschen', 'raben', 'ruine']) { const L = LOC[k], hs = k === 'raben' ? 26 : k === 'ruine' ? 20 : 24; if (Math.abs(x - L.x) < hs && Math.abs(z - L.z) < hs) vcol.lerp(C_COURT, .8); }
     if (Math.hypot(x - LOC.dorf.x, z - LOC.dorf.z) < 30) vcol.lerp(C_ROAD, .25);
     vcol.offsetHSL(0, 0, (hash(ix, iz) - .5) * .035);
@@ -193,8 +269,21 @@ function buildTerrain() {
     if (h < WATER - .2) { const t = clamp((WATER - h) / 5, .35, 1); terrainColors[i * 4] = lerp(vcol.r * 255, 50, t); terrainColors[i * 4 + 1] = lerp(vcol.g * 255, 110, t); terrainColors[i * 4 + 2] = lerp(vcol.b * 255, 160, t); }
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  geo.setAttribute('aRoad', new THREE.BufferAttribute(roadM, 1));
   geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const tm = new THREE.MeshLambertMaterial({ vertexColors: true });
+  tm.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { tGrass: { value: TX.grass }, tRock: { value: TX.rock }, tCob: { value: TX.cobble } });
+    sh.vertexShader = 'attribute float aRoad; varying float vRoad; varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', TRI_V + '\n vRoad = aRoad;');
+    sh.fragmentShader = 'uniform sampler2D tGrass; uniform sampler2D tRock; uniform sampler2D tCob; varying float vRoad; varying vec3 vWP; varying vec3 vWN;\n' + TRI_F + '\n' +
+      sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float slope = 1.0 - smoothstep(.62, .86, normalize(vWN).y);
+      vec3 g = texture2D(tGrass, vWP.xz * .23).rgb * (.75 + .5 * texture2D(tGrass, vWP.xz * .021).r);
+      vec3 det = mix(g, tri(tRock, .1), slope);
+      det = mix(det, mix(vec3(.72), mix(texture2D(tCob, vWP.xz * .6).rgb, texture2D(tRock, vWP.xz * .9).rgb, .5), .6), vRoad);
+      diffuseColor.rgb *= det * 1.35;`);
+  };
+  const m = new THREE.Mesh(geo, tm);
   m.receiveShadow = true; m.userData.dyn = true; outdoor.add(m);
   const wgeo = new THREE.PlaneGeometry(2 * W + 400, 2 * W + 400, 1, 1); wgeo.rotateX(-PI / 2);
   const water = new THREE.Mesh(wgeo, new THREE.MeshPhongMaterial({ color: 0x3b7fae, transparent: true, opacity: .8, shininess: 90, specular: 0x9fc8e8 }));
@@ -210,8 +299,8 @@ function merlons(x1, z1, x2, z2, y, t, c) {
     const k = n ? i / n : 0; MERL.push([lerp(x1, x2, k), y + .55, lerp(z1, z2, k), x1 === x2 ? t + .1 : .95, 1.1, x1 === x2 ? .95 : t + .1, c]);
   }
 }
-function buildInstanced(list, geo, colorFn) {
-  const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), list.length);
+function buildInstanced(list, geo, colorFn, mt) {
+  const im = new THREE.InstancedMesh(geo, mt || new THREE.MeshLambertMaterial({ color: 0xffffff }), list.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
   list.forEach((a, i) => { e.set(a.rx || 0, a.ry || 0, a.rz || 0); q.setFromEuler(e); p.set(a.x, a.y, a.z); s.set(a.sx, a.sy, a.sz); m4.compose(p, q, s); im.setMatrixAt(i, m4); c.setHex(colorFn(a)); im.setColorAt(i, c); });
   im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; outdoor.add(im); return im;
@@ -220,9 +309,18 @@ function buildInstanced(list, geo, colorFn) {
 // ================= Burgen =================
 const BANNERS = [], GATES = {};
 function castle(o) {
-  const { x, z, hs } = o, H = o.h, T = 2.4, y0 = groundAt(x, z), st = o.stone;
+  const { x, z, hs } = o, H = o.h, T = 2.4, y0 = groundAt(x, z), st = stoneMat(o.stone);
   const g = new THREE.Group(); outdoor.add(g);
-  const wall = (cx, cz, w, d, hh) => { bx(w, hh + 6, d, st, cx, y0 + hh / 2 - 3, cz, g); colBox(cx, cz, w, d, y0 + hh); if (!o.ruin) merlons(cx - (w > d ? w / 2 : 0), cz - (w > d ? 0 : d / 2), cx + (w > d ? w / 2 : 0), cz + (w > d ? 0 : d / 2), y0 + hh, T, st); };
+  const wall = (cx, cz, w, d, hh) => { bx(w, hh + 6, d, st, cx, y0 + hh / 2 - 3, cz, g); colBox(cx, cz, w, d, y0 + hh); if (!o.ruin) merlons(cx - (w > d ? w / 2 : 0), cz - (w > d ? 0 : d / 2), cx + (w > d ? w / 2 : 0), cz + (w > d ? 0 : d / 2), y0 + hh, T, o.stone); if (!o.ruin) slits(cx, cz, w, d, hh); };
+  // Schießscharten: schmale Kerben in der Außenseite der Mauer
+  const slits = (cx, cz, w, d, hh) => {
+    const along = w > d, L = along ? w : d, n = Math.floor(L / 5.5), out = along ? Math.sign(cz - z) : Math.sign(cx - x);
+    for (let i = 0; i < n; i++) {
+      const k = (i + .5) / n - .5, px = along ? cx + k * L : cx + out * (w / 2 + .01), pz = along ? cz + out * (d / 2 + .01) : cz + k * L;
+      bx(along ? .26 : .12, 1.5, along ? .12 : .26, darkMat, px, y0 + hh * .62, pz, g, false);
+      bx(along ? .7 : .12, .22, along ? .12 : .7, darkMat, px, y0 + hh * .62, pz, g, false);
+    }
+  };
   const segs = [];
   segs.push([x, z - hs, 2 * hs, T]); segs.push([x - hs, z, T, 2 * hs]); segs.push([x + hs, z, T, 2 * hs]);
   const gw = 4.5; segs.push([x - (hs + gw) / 2, z + hs, hs - gw, T]); segs.push([x + (hs + gw) / 2, z + hs, hs - gw, T]);
@@ -240,6 +338,7 @@ function castle(o) {
     const tw = mesh(new THREE.CylinderGeometry(r, r * 1.08, th + 6, 12), st, tx, y0 + th / 2 - 3, tz, g); colCirc(tx, tz, r);
     if (o.ruin) return;
     const ring = new THREE.CylinderGeometry(r + .3, r + .3, .5, 12); mesh(ring, st, tx, y0 + th + .2, tz, g);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + .3, sl = bx(.28, 1.5, .3, darkMat, tx + Math.sin(a) * (r + .02), y0 + th * (i % 2 ? .45 : .72), tz + Math.cos(a) * (r + .02), g, false); sl.rotation.y = a; }
     const roof = mesh(new THREE.ConeGeometry(r + .7, r * 2.2, 12), o.roof, tx, y0 + th + .45 + r * 1.1, tz, g);
     if (o.banner) banner(tx, y0 + th + r * 2.2 + .5, tz, o.banner, o.emblem, .8);
   };
@@ -255,8 +354,8 @@ function castle(o) {
   const kh = o.ruin ? H * .9 : H + 9, kz = z - hs + 8, kw = o.keepW || 12;
   bx(kw, kh + 4, 11, st, x, y0 + kh / 2 - 2, kz, g); colBox(x, kz, kw, 11, y0 + kh);
   if (!o.ruin) {
-    merlons(x - kw / 2, kz - 5.5, x + kw / 2, kz - 5.5, y0 + kh, 1, st); merlons(x - kw / 2, kz + 5.5, x + kw / 2, kz + 5.5, y0 + kh, 1, st);
-    merlons(x - kw / 2, kz - 5.5, x - kw / 2, kz + 5.5, y0 + kh, 1, st); merlons(x + kw / 2, kz - 5.5, x + kw / 2, kz + 5.5, y0 + kh, 1, st);
+    merlons(x - kw / 2, kz - 5.5, x + kw / 2, kz - 5.5, y0 + kh, 1, o.stone); merlons(x - kw / 2, kz + 5.5, x + kw / 2, kz + 5.5, y0 + kh, 1, o.stone);
+    merlons(x - kw / 2, kz - 5.5, x - kw / 2, kz + 5.5, y0 + kh, 1, o.stone); merlons(x + kw / 2, kz - 5.5, x + kw / 2, kz + 5.5, y0 + kh, 1, o.stone);
     bx(2.4, 3.6, .3, 0x3a2414, x, y0 + 1.8, kz + 5.55, g);
     for (const wx of [-3, 3]) for (const wy of [6, 11]) bx(.9, 1.4, .2, winMat, x + wx, y0 + wy, kz + 5.55, g, false);
     bx(.2, 6, .2, 0x4a3a2a, x, y0 + kh + 3, kz, g);
@@ -265,7 +364,7 @@ function castle(o) {
   } else {
     for (let i = 0; i < 8; i++) { const rx = x + (srnd() - .5) * 2 * hs * .8, rz = z + (srnd() - .2) * hs; mesh(new THREE.DodecahedronGeometry(.6 + srnd() * .9), st, rx, y0 + .3, rz, g); }
   }
-  const floor = bx(2 * hs - 2, .2, 2 * hs - 2, o.floor || 0x7a7466, x, y0 + .02, z, g, false);
+  const floor = bx(2 * hs - 2, .2, 2 * hs - 2, cobbleMat(o.floor || 0x8a8476), x, y0 + .02, z, g, false);
   return { g, y0 };
 }
 function banner(x, y, z, c, emb, s, hang) {
@@ -287,7 +386,7 @@ function roofGeo(w, d, rh) {
 function house(x, z, w, d, h, rot, o = {}) {
   const y = groundAt(x, z), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot * PI / 2; outdoor.add(g);
   const wc = o.wall ?? pick([0xe8dcc0, 0xe2d2b0, 0xdcd6c8]), beam = 0x4a3222, rc = o.roof ?? pick([0x8f3f25, 0x7a3a2a, 0xb39150, 0x6e4b33]);
-  if (o.stone) bx(w, 1.2, d, 0x8a8170, 0, .1, 0, g);
+  if (o.stone) bx(w + .1, 1.2, d + .1, stoneMat(0x9a9180), 0, .1, 0, g);
   bx(w, h + 1, d, wc, 0, (h - 1) / 2, 0, g);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(.3, h, .3, beam, sx * w / 2, h / 2, sz * d / 2, g);
   for (const yy of [h * .5, h - .1]) {
@@ -311,7 +410,7 @@ function buildVillage() {
   house(X + 14, Z - 24, 11, 7, 5, 0, { sign: 0xb08a3a, roof: 0x7a3a2a, stone: true });
   // Brunnen
   const y = groundAt(X, Z);
-  mesh(new THREE.CylinderGeometry(1.5, 1.6, 1, 14), 0x8a8170, X, y + .5, Z); colCirc(X, Z, 1.6);
+  mesh(new THREE.CylinderGeometry(1.5, 1.6, 1, 14), stoneMat(0x9a9180), X, y + .5, Z); colCirc(X, Z, 1.6);
   mesh(new THREE.CylinderGeometry(1.2, 1.2, .1, 14), 0x2e5a7a, X, y + .95, Z, null, false);
   for (const s of [-1, 1]) bx(.2, 2.6, .2, 0x4a3222, X + s * 1.3, y + 1.8, Z);
   mesh(roofGeo(3.4, 2.2, 1), 0x7a3a2a, X, y + 3, Z).rotation.y = PI / 2;
@@ -325,7 +424,7 @@ function buildVillage() {
   const sx = X - 13, sz = Z + 6, sy = groundAt(sx, sz);
   for (const a of [-2.5, 2.5]) for (const b of [-2, 2]) bx(.25, 3.2, .25, 0x4a3222, sx + a, sy + 1.6, sz + b);
   mesh(roofGeo(6.2, 5, 1.4), 0x5a4a3a, sx, sy + 3.2, sz).rotation.y = PI / 2;
-  bx(1.8, 1.2, 1.6, 0x6a6460, sx - 1.5, sy + .6, sz - .8); flame(sx - 1.5, sy + 1.2, sz - .8, 1.1);
+  bx(1.8, 1.2, 1.6, stoneMat(0x7a7470), sx - 1.5, sy + .6, sz - .8); flame(sx - 1.5, sy + 1.2, sz - .8, 1.1);
   bx(.9, .5, .45, 0x2a2a2e, sx + 1, sy + .9, sz + .4); bx(.4, .6, .3, 0x3a3a3e, sx + 1, sy + .35, sz + .4);
   colBox(sx - 1.5, sz - .8, 1.8, 1.6, sy + 2); colBox(sx + 1, sz + .4, .9, .5, sy + 1);
   // Windmühle
@@ -441,12 +540,12 @@ function buildCave(cv, ci) {
       if (ch === '.' && srnd() < .2) { const s = mesh(new THREE.ConeGeometry(.3 + srnd() * .3, 1.5 + srnd() * 2, 6), 0x4a4038, p.x + (srnd() - .5) * 3, 7.2, p.z + (srnd() - .5) * 3, g, false); s.rotation.x = PI; }
     }
   }
-  const im = buildInstanced(walls, GB, () => pick([0x4a433b, 0x534a40, 0x463f38]));
+  const im = buildInstanced(walls, GB, () => pick([0x5a5248, 0x645a4e, 0x564e45]), triMat(0xffffff, TX.rock, .32, .9));
   outdoor.remove(im); g.add(im);
-  const ir = buildInstanced(rocks, new THREE.DodecahedronGeometry(1), () => pick([0x5a5248, 0x4f4740]));
+  const ir = buildInstanced(rocks, new THREE.DodecahedronGeometry(1), () => pick([0x5a5248, 0x4f4740]), triMat(0xffffff, TX.rock, .3, .9));
   outdoor.remove(ir); g.add(ir);
   const fw = cols * CC, fh = rows * CC;
-  const fl = mesh(new THREE.PlaneGeometry(fw, fh), 0x544a3e, cv.ox + fw / 2, 0, cv.oz + fh / 2, g, false); fl.rotation.x = -PI / 2;
+  const fl = mesh(new THREE.PlaneGeometry(fw, fh), rockMat(0x6a5e4e), cv.ox + fw / 2, 0, cv.oz + fh / 2, g, false); fl.rotation.x = -PI / 2;
   const ce = mesh(new THREE.PlaneGeometry(fw, fh), 0x1e1a16, cv.ox + fw / 2, 8, cv.oz + fh / 2, g, false); ce.rotation.x = PI / 2;
   for (const l of cv.lights) { mesh(new THREE.CylinderGeometry(.5, .3, 1, 8), 0x3a3a3a, l.x, .5, l.z, g); flame(l.x, 1, l.z, 1.2, g); colCirc(l.x, l.z, .5); }
   // Eingang innen
@@ -664,9 +763,9 @@ function buildWorld() {
   // Höhleneingänge
   CAVES.forEach((cv, i) => {
     const e = cv.ent, y = groundAt(e.x, e.z), g = new THREE.Group(); g.position.set(e.x, y, e.z); g.rotation.y = e.yaw; outdoor.add(g);
-    mesh(new THREE.DodecahedronGeometry(7), 0x6a6560, 0, 1, -6, g).scale.set(1.4, 1, 1);
-    for (const s of [-1, 1]) { mesh(new THREE.DodecahedronGeometry(1.8), 0x7a756e, s * 2.8, 1.4, -1, g).scale.set(1, 1.8, 1); }
-    mesh(new THREE.DodecahedronGeometry(2), 0x75706a, 0, 4.4, -1.2, g).scale.set(2, .7, 1);
+    mesh(new THREE.DodecahedronGeometry(7), rockMat(0x7a756e), 0, 1, -6, g).scale.set(1.4, 1, 1);
+    for (const s of [-1, 1]) { mesh(new THREE.DodecahedronGeometry(1.8), rockMat(0x8a857c), s * 2.8, 1.4, -1, g).scale.set(1, 1.8, 1); }
+    mesh(new THREE.DodecahedronGeometry(2), rockMat(0x85807a), 0, 4.4, -1.2, g).scale.set(2, .7, 1);
     const hole = new THREE.Mesh(new THREE.PlaneGeometry(4, 4.4), darkMat); hole.position.set(0, 2, -.5); g.add(hole);
     flame(-2.4, 2.8, .4, .7, g); flame(2.4, 2.8, .4, .7, g);
     const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
@@ -707,10 +806,10 @@ function buildWorld() {
   buildInstanced(trunks, new THREE.CylinderGeometry(.22, .32, 2.4, 6), () => pick([0x5a3d24, 0x4e3420, 0x664630]));
   buildInstanced(cones, new THREE.ConeGeometry(1.9, 4.4, 7), () => pick([0x2f5a2c, 0x2a5030, 0x355f30, 0x264a28]));
   buildInstanced(leafs, new THREE.IcosahedronGeometry(2.2, 0), () => pick([0x4f8a32, 0x5d9a38, 0x6aa040, 0x7aa83a, 0x8aa83a]));
-  buildInstanced(rocks, new THREE.DodecahedronGeometry(1, 0), () => pick([0x8a857c, 0x7a766e, 0x969088]));
+  buildInstanced(rocks, new THREE.DodecahedronGeometry(1, 0), () => pick([0x8a857c, 0x7a766e, 0x969088]), triMat(0xffffff, TX.rock, .3, .8));
   buildInstanced(bushes, new THREE.IcosahedronGeometry(1, 0), () => pick([0x3f7a2a, 0x4a8a30, 0x568f34]));
   const fl = buildInstanced(flowers, GB, a => a.c); fl.castShadow = false;
-  const mi = buildInstanced(MERL.map(m => ({ x: m[0], y: m[1], z: m[2], sx: m[3], sy: m[4], sz: m[5], c: m[6] })), GB, a => a.c);
+  const mi = buildInstanced(MERL.map(m => ({ x: m[0], y: m[1], z: m[2], sx: m[3], sy: m[4], sz: m[5], c: m[6] })), GB, a => a.c, triMat(0xffffff, TX.stone, .25, .9));
   // Wolken, Sterne, Sonne, Vögel
   const cg = new THREE.IcosahedronGeometry(1, 1), cm = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x777777, flatShading: true });
   for (let i = 0; i < 26; i++) {
