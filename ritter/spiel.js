@@ -21,7 +21,7 @@ function vnoise(x, z) {
 }
 function fbm(x, z) { let s = 0, a = 1, f = 1, n = 0; for (let i = 0; i < 5; i++) { s += a * vnoise(x * f, z * f); n += a; a *= .5; f *= 2.03; } return s / n; }
 
-const W = 320, N = 200, CELL = 2 * W / N, WATER = -3, CAVEZ = 2000;
+const W = 320, N = 160, CELL = 2 * W / N, WATER = -3, CAVEZ = 2000;
 function rawH(x, z) {
   let h = (fbm(x * .007 + 3.1, z * .007 + 7.7) - .5) * 34 + (fbm(x * .025, z * .025) - .5) * 5;
   const m = sstep(-105, -205, z);
@@ -82,7 +82,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x9cc8ef, 70, 320);
 scene.background = new THREE.Color(0x9cc8ef);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1000);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 320);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
@@ -299,11 +299,23 @@ function merlons(x1, z1, x2, z2, y, t, c) {
     const k = n ? i / n : 0; MERL.push([lerp(x1, x2, k), y + .55, lerp(z1, z2, k), x1 === x2 ? t + .1 : .95, 1.1, x1 === x2 ? .95 : t + .1, c]);
   }
 }
-function buildInstanced(list, geo, colorFn, mt) {
-  const im = new THREE.InstancedMesh(geo, mt || new THREE.MeshLambertMaterial({ color: 0xffffff }), list.length);
+// Instanzen werden in 64er-Kacheln aufgeteilt, damit nur sichtbare Kacheln gezeichnet werden (auch im Schattenpass)
+const CHUNK = 112;
+const LODS = [];
+function buildInstanced(list, geo, colorFn, mt, maxD = 9999) {
+  const material = mt || new THREE.MeshLambertMaterial({ color: 0xffffff }), grp = new THREE.Group(), chunks = new Map();
+  for (const a of list) { const k = Math.floor(a.x / CHUNK) + ',' + Math.floor(a.z / CHUNK); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(a); }
+  geo.computeBoundingSphere(); const gr = geo.boundingSphere.radius + geo.boundingSphere.center.length();
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
-  list.forEach((a, i) => { e.set(a.rx || 0, a.ry || 0, a.rz || 0); q.setFromEuler(e); p.set(a.x, a.y, a.z); s.set(a.sx, a.sy, a.sz); m4.compose(p, q, s); im.setMatrixAt(i, m4); c.setHex(colorFn(a)); im.setColorAt(i, c); });
-  im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; outdoor.add(im); return im;
+  for (const arr of chunks.values()) {
+    let cx = 0, cy = 0, cz = 0; for (const a of arr) { cx += a.x; cy += a.y; cz += a.z; } cx /= arr.length; cy /= arr.length; cz /= arr.length;
+    let rad = 0; for (const a of arr) rad = Math.max(rad, Math.hypot(a.x - cx, a.y - cy, a.z - cz) + gr * Math.max(a.sx, a.sy, a.sz));
+    const g2 = geo.clone(); g2.boundingSphere = new THREE.Sphere(new THREE.Vector3(), rad);
+    const im = new THREE.InstancedMesh(g2, material, arr.length); im.position.set(cx, cy, cz);
+    arr.forEach((a, i) => { e.set(a.rx || 0, a.ry || 0, a.rz || 0); q.setFromEuler(e); p.set(a.x - cx, a.y - cy, a.z - cz); s.set(a.sx, a.sy, a.sz); m4.compose(p, q, s); im.setMatrixAt(i, m4); c.setHex(colorFn(a)); im.setColorAt(i, c); });
+    im.castShadow = true; im.receiveShadow = true; im.userData.lod = { x: cx, z: cz, r: rad, d: maxD }; if (maxD < 9999) LODS.push(im); grp.add(im);
+  }
+  outdoor.add(grp); return grp;
 }
 
 // ================= Burgen =================
@@ -726,13 +738,15 @@ function enemyModel(t) {
 
 // ================= Spielzustand =================
 const DEF = () => ({ v: 1, pos: [-60, 0, 50], yaw: 0, hp: 100, maxhp: 100, st: 100, gold: 25, xp: 0, lvl: 1, pot: 2, weap: ['kurz'], w: 'kurz', arm: ['wams'], a: 'wams', tre: {}, stage: 0, wolf: 0,
-  flags: {}, side: { erz: 0, ruin: 0 }, ore: [], opened: [], dead: [], time: 9, cave: -1, mounted: false, horse: [-76, 44], gate: false, title: 'Knappe', kills: 0, music: true, shadows: true, seen: [] });
+  flags: {}, side: { erz: 0, ruin: 0, ritt: 0, band: 0, kraut: 0, ueb: 0, reli: 0 }, sq: { band: 0, dummy: 0 }, herbs: [], horseLvl: 0, bonus: 0, best: 0, ore: [], opened: [], dead: [], time: 9, cave: -1, mounted: false, horse: [-76, 44], gate: false, title: 'Knappe', kills: 0, music: true, shadows: true, seen: [] });
 let S = DEF();
 let TIME = 0, mode = 'title', curCave = -1;
 const PL = { x: -60, y: 0, z: 50, vx: 0, vz: 0, vy: 0, yaw: PI, ground: true, atk: -1, hit: false, swim: false, dead: false, combat: 99, P: null };
 let camYaw = 0, camPitch = .3, camDist = 6.5;
 
 // ================= Welt aufbauen =================
+const DUMMIES = [], HERBS = [], RIDERS = [];
+const HERBPOS = [[-118, 62], [-30, 160], [95, 156], [205, 118], [-205, 22], [12, -32], [-108, -78], [228, -58], [-250, 120]];
 const WCHEST = [[-202, -70, 'leder'], [205, -24], [150, -186, 'kreuz'], [-30, -138], [240, 170], [-255, 70], [100, -100], [10, -60], [182, 98], [-122, 205], [62, 205], [-72, 26], [-268, -40], [-200, 180], [120, -250]];
 const ENEMIES = [], NPCS = {}, NPCLIST = [], CHESTS = [], ORES = [], INTER = [], SHEEP = [], BIRDS = [], CLOUDS = [];
 let horse, portcullis, stars, sunDisc, moonDisc, worldImg;
@@ -758,7 +772,15 @@ function buildWorld() {
   bx(8, .25, 10, 0x6e4b33, -77, ey + 3.5, 40);
   bx(.2, 1.1, 8, 0x5a3a1e, -80.5, ey + .6, 40, null, false);
   for (let i = 0; i < 4; i++) { const hx = -73 + i * .3, hz = 30 + i * 1.3; mesh(new THREE.CylinderGeometry(.45, .45, 1.1, 10), 0x7a5230, -48 + i * 1.1, ey + .55, 52); colCirc(-48 + i * 1.1, 52, .5); }
-  for (const dx of [-8, 8]) { const tx = -60 + dx, tz = 50; bx(.2, 2, .2, 0x5a3a1e, tx, ey + 1, tz); bx(1.2, .2, .2, 0x5a3a1e, tx, ey + 1.6, tz); bx(.5, .7, .4, 0xc8b080, tx, ey + 1.5, tz); colCirc(tx, tz, .4); }
+  for (const dx of [-8, 8]) {
+    const tx = -60 + dx, tz = 50, dg = new THREE.Group(); dg.userData.dyn = true; dg.position.set(tx, ey, tz); outdoor.add(dg);
+    bx(.2, 2, .2, 0x5a3a1e, 0, 1, 0, dg); bx(1.2, .2, .2, 0x5a3a1e, 0, 1.6, 0, dg); bx(.5, .7, .4, 0xc8b080, 0, 1.5, 0, dg); bx(.32, .32, .32, 0xc8b080, 0, 2.05, 0, dg);
+    colCirc(tx, tz, .4); DUMMIES.push({ x: tx, z: tz, g: dg, w: 0 });
+  }
+  // Küche und Kapelle im Burghof
+  house(-44, 26, 6, 5, 3.6, 3, { roof: 0x7a3a2a });
+  house(-74, 56, 6, 7, 4.5, 1, { wall: 0xd8d0c0, roof: 0x4a4a6a, stone: true, chimney: false });
+  bx(.25, 1.6, .25, 0xe0b030, -74, ey + 8.4, 56); bx(.25, .25, 1, 0xe0b030, -74, ey + 8.8, 56);
   buildVillage(); buildFarm(); buildCamp(); buildHermit();
   // Höhleneingänge
   CAVES.forEach((cv, i) => {
@@ -781,7 +803,7 @@ function buildWorld() {
   const nearFlat = (x, z, pad) => FLATS.some(f => Math.hypot(x - f.x, z - f.z) < f.r + pad);
   for (let i = 0; i < 16000 && trunks.length < 2300; i++) {
     const x = (srnd() - .5) * 2 * 300, z = (srnd() - .5) * 2 * 300, h = groundAt(x, z);
-    if (h < WATER + .8 || h > 58 || nearFlat(x, z, 3) || roadDist(x, z) < 4.5 || WCHEST.some(c => Math.hypot(c[0] - x, c[1] - z) < 3)) continue;
+    if (h < WATER + .8 || h > 58 || nearFlat(x, z, 3) || roadDist(x, z) < 4.5 || WCHEST.some(c => Math.hypot(c[0] - x, c[1] - z) < 3) || HERBPOS.some(c => Math.hypot(c[0] - x, c[1] - z) < 3)) continue;
     const forest = fbm(x * .01 + 5, z * .01 + 2), dark = Math.hypot(x - 195, z + 15) < 70;
     if (forest > .47 && !dark && srnd() > .08) continue;
     const con = h > 18 || dark || srnd() < .35, s = .8 + srnd() * .7;
@@ -803,12 +825,12 @@ function buildWorld() {
     if (srnd() < .3) bushes.push({ x, y: h + .3, z, sx: .8 + srnd() * .6, sy: .6 + srnd() * .4, sz: .8 + srnd() * .6, ry: srnd() * 6 });
     else flowers.push({ x, y: h + .15, z, sx: .18, sy: .3, sz: .18, c: pick([0xd8402a, 0xf0d040, 0xf4f0e8, 0x9a5ad0, 0xe87aa8]) });
   }
-  buildInstanced(trunks, new THREE.CylinderGeometry(.22, .32, 2.4, 6), () => pick([0x5a3d24, 0x4e3420, 0x664630]));
-  buildInstanced(cones, new THREE.ConeGeometry(1.9, 4.4, 7), () => pick([0x2f5a2c, 0x2a5030, 0x355f30, 0x264a28]));
-  buildInstanced(leafs, new THREE.IcosahedronGeometry(2.2, 0), () => pick([0x4f8a32, 0x5d9a38, 0x6aa040, 0x7aa83a, 0x8aa83a]));
-  buildInstanced(rocks, new THREE.DodecahedronGeometry(1, 0), () => pick([0x8a857c, 0x7a766e, 0x969088]), triMat(0xffffff, TX.rock, .3, .8));
-  buildInstanced(bushes, new THREE.IcosahedronGeometry(1, 0), () => pick([0x3f7a2a, 0x4a8a30, 0x568f34]));
-  const fl = buildInstanced(flowers, GB, a => a.c); fl.castShadow = false;
+  buildInstanced(trunks, new THREE.CylinderGeometry(.22, .32, 2.4, 5, 1, true), () => pick([0x5a3d24, 0x4e3420, 0x664630]), null, 1);
+  buildInstanced(cones, new THREE.ConeGeometry(1.9, 4.4, 6, 1, true), () => pick([0x2f5a2c, 0x2a5030, 0x355f30, 0x264a28]), null, 1);
+  buildInstanced(leafs, new THREE.IcosahedronGeometry(2.2, 0), () => pick([0x4f8a32, 0x5d9a38, 0x6aa040, 0x7aa83a, 0x8aa83a]), null, 1);
+  buildInstanced(rocks, new THREE.DodecahedronGeometry(1, 0), () => pick([0x8a857c, 0x7a766e, 0x969088]), triMat(0xffffff, TX.rock, .3, .8), 170);
+  buildInstanced(bushes, new THREE.IcosahedronGeometry(1, 0), () => pick([0x3f7a2a, 0x4a8a30, 0x568f34]), null, 110);
+  const fl = buildInstanced(flowers, GB, a => a.c, null, 70); fl.traverse(m => m.castShadow = false);
   const mi = buildInstanced(MERL.map(m => ({ x: m[0], y: m[1], z: m[2], sx: m[3], sy: m[4], sz: m[5], c: m[6] })), GB, a => a.c, triMat(0xffffff, TX.stone, .25, .9));
   // Wolken, Sterne, Sonne, Vögel
   const cg = new THREE.IcosahedronGeometry(1, 1), cm = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x777777, flatShading: true });
@@ -817,11 +839,11 @@ function buildWorld() {
     for (let k = 0; k < 5; k++) { const m = new THREE.Mesh(cg, cm); m.position.set((srnd() - .5) * 26, srnd() * 4, (srnd() - .5) * 12); m.scale.set(8 + srnd() * 8, 4 + srnd() * 3, 6 + srnd() * 5); g.add(m); }
     CLOUDS.push(g);
   }
-  const sp = []; for (let i = 0; i < 900; i++) { const a = srnd() * TAU, b = srnd() * .5 * PI + .05; sp.push(Math.cos(a) * Math.cos(b) * 700, Math.sin(b) * 700, Math.sin(a) * Math.cos(b) * 700); }
+  const sp = []; for (let i = 0; i < 900; i++) { const a = srnd() * TAU, b = srnd() * .5 * PI + .05; sp.push(Math.cos(a) * Math.cos(b) * 380, Math.sin(b) * 380, Math.sin(a) * Math.cos(b) * 380); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
   stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); scene.add(stars);
-  sunDisc = new THREE.Mesh(new THREE.CircleGeometry(22, 24), new THREE.MeshBasicMaterial({ color: 0xfff4c8, fog: false })); scene.add(sunDisc);
-  moonDisc = new THREE.Mesh(new THREE.CircleGeometry(12, 24), new THREE.MeshBasicMaterial({ color: 0xdfe8ff, fog: false })); scene.add(moonDisc);
+  sunDisc = new THREE.Mesh(new THREE.CircleGeometry(13, 24), new THREE.MeshBasicMaterial({ color: 0xfff4c8, fog: false })); scene.add(sunDisc);
+  moonDisc = new THREE.Mesh(new THREE.CircleGeometry(7, 24), new THREE.MeshBasicMaterial({ color: 0xdfe8ff, fog: false })); scene.add(moonDisc);
   for (let i = 0; i < 10; i++) {
     const g = new THREE.Group(), w1 = new THREE.Group(), w2 = new THREE.Group(); g.add(w1, w2);
     bx(.25, .2, .6, 0x2a2a2a, 0, 0, 0, g, false); bx(1.2, .05, .4, 0x2a2a2a, .6, 0, 0, w1, false); bx(1.2, .05, .4, 0x2a2a2a, -.6, 0, 0, w2, false);
@@ -829,7 +851,7 @@ function buildWorld() {
   }
   // Schafe
   for (let i = 0; i < 8; i++) { const P = makeQuad('sheep'); scene.add(P.g); const x = -165 + srnd() * 10, z = 150 + srnd() * 8; SHEEP.push({ P, x, z, tx: x, tz: z, yaw: srnd() * 6, wt: 0 }); }
-  buildNPCs(); buildEnemies(); buildChests();
+  buildNPCs(); buildCastleLife(); buildEnemies(); buildChests();
   // Pferd
   const HP = makeQuad('horse', 0x8a5a32); scene.add(HP.g); horse = { P: HP, x: -76, z: 44, y: 0, yaw: PI / 2, vx: 0, vz: 0, spd: 0 };
   INTER.push({ get x() { return horse.x; }, get z() { return horse.z; }, r: 3, cave: -1, label: () => S.mounted ? null : 'Aufsitzen: Falbe', act: mount });
@@ -848,11 +870,12 @@ function mergeStatic(root) {
     if (o.isMesh && !o.isInstancedMesh && !o.material.transparent && !o.material.vertexColors) {
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       g.applyMatrix4(o.matrixWorld);
-      if (!B.has(o.material)) B.set(o.material, []); B.get(o.material).push(g); dead.push(o);
+      const e = o.matrixWorld.elements, k = o.material.uuid + '|' + Math.floor(e[12] / CHUNK) + ',' + Math.floor(e[14] / CHUNK);
+      if (!B.has(k)) B.set(k, { m: o.material, list: [] }); B.get(k).list.push(g); dead.push(o);
     }
   })(root);
   for (const o of dead) o.parent.remove(o);
-  for (const [m, list] of B) {
+  for (const { m, list } of B.values()) {
     let n = 0; for (const g of list) n += g.attributes.position.count;
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let off = 0;
     for (const g of list) { pos.set(g.attributes.position.array, off * 3); nor.set(g.attributes.normal.array, off * 3); off += g.attributes.position.count; g.dispose(); }
@@ -864,7 +887,8 @@ function mergeStatic(root) {
 // ================= NPCs =================
 function addNPC(id, name, x, z, yaw, model, talk, o = {}) {
   const P = makeHuman(model); scene.add(P.g);
-  const n = { id, name, P, x, z, y: groundAt(x, z), yaw, home: yaw, talk, wander: o.wander, wt: 0, tx: x, tz: z };
+  const n = { id, name, P, x, z, y: groundAt(x, z), yaw, home: yaw, talk, wander: o.wander, wt: 0, tx: x, tz: z, path: o.path, pi: 0, drill: o.drill, atk: -1, at: 2 };
+  const mk = new THREE.Mesh(MARKGEO, MARKMAT.offer); mk.position.y = 2.75; mk.visible = false; P.g.add(mk); n.mk = mk;
   NPCS[id] = n; NPCLIST.push(n);
   INTER.push({ get x() { return n.x; }, get z() { return n.z; }, r: 3, cave: -1, label: () => 'Sprechen: ' + name, act: () => { n.talking = true; talk(n); } });
   P.g.position.set(x, n.y, z); P.g.rotation.y = yaw; return n;
@@ -1056,7 +1080,7 @@ function talkLord(n) {
   else say(n.name, 'Ritter, das Land ist frei. Doch man sagt, in den Höhlen schlummern noch Schätze. ' + (S.opened.length < CHESTS.length ? `Du hast ${S.opened.length} von ${CHESTS.length} Truhen gefunden.` : 'Du hast wahrhaftig jede Truhe im Land gefunden!'));
 }
 function talkGuard(n) {
-  say(n.name, S.stage >= 7 ? 'Ehre dem Ritter! Möge Gott Euer Schwert führen.' : S.stage === 0 ? 'Halt! Ach, du bist es, Knappe. Der Lord erwartet dich im Hof vor dem Bergfried.' : pick(['Die Straße nach Norden führt zur Grauberg-Höhle und weiter zu den Bergen.', 'Im Dorf Lindental gibt es Heiltränke beim Händler Ulrich.', 'Pass auf dich auf. Draußen streunen Wölfe und Banditen.']));
+  say(n.name, S.stage >= 7 ? 'Ehre dem Ritter! Möge Gott Euer Schwert führen.' : S.stage === 0 ? 'Halt! Ach, du bist es, Knappe. Der Lord erwartet dich im Hof vor dem Bergfried.' : pick(['Im Burghof gibt es immer Arbeit: Frag Gunther im Stall, Hauptmann Ortwin, Köchin Martha, Ritter Wolfram oder den Kaplan.', 'Die Straße nach Norden führt zur Grauberg-Höhle und weiter zu den Bergen.', 'Im Dorf Lindental gibt es Heiltränke beim Händler Ulrich.', 'Pass auf dich auf. Draußen streunen Wölfe und Banditen.']));
 }
 function talkGreta(n) {
   const s = S.stage;
@@ -1102,6 +1126,7 @@ function sideList() {
   if (S.side.erz === 1) l.push({ t: 'Eisen für den Schmied', d: S.ore.length >= 3 ? 'Bring das Erz zu Schmied Hartmut in Lindental.' : `Baue Eisenerz in der Kristallhöhle ab (${S.ore.length}/3).` });
   if (S.side.ruin === 1) l.push({ t: 'Der Knochenritter', d: 'Erlöse den Knochenritter in der Burgruine Falkenhorst.' });
   if (S.side.ruin === 2) l.push({ t: 'Der Knochenritter', d: 'Kehre zu Einsiedler Bruno zurück.' });
+  for (const k in SQ) if (S.side[k] === 1 && (k !== 'ritt' || RIDE.on)) l.unshift({ t: SQ[k].t, d: SQ[k].d() });
   return l;
 }
 const P2 = o => o ? { x: o.x, z: o.z, cave: o.cave ?? -1 } : null;
@@ -1122,6 +1147,7 @@ function sideTargets() {
   if (S.side.erz === 1) { if (S.ore.length >= 3) l.push(P2(NPCS.hartmut)); else { const o = ORES.find(o => !S.ore.includes(o.id)); if (o) l.push(P2(o)); } }
   if (S.side.ruin === 1) { const e = enemyBy('knochen'); l.push(e ? P2(e) : { x: -190, z: -65, cave: -1 }); }
   if (S.side.ruin === 2) l.push(P2(NPCS.bruno));
+  for (const k in SQ) if (S.side[k] === 1 && (k !== 'ritt' || RIDE.on)) { const t = SQ[k].tgt(); if (t) l.unshift(t); }
   return l;
 }
 function resolveTarget(t) {
@@ -1131,11 +1157,171 @@ function resolveTarget(t) {
   const cv = CAVES[t.cave]; return { x: cv.front.x, z: cv.front.z, cave: -1, via: 1 };
 }
 
+// ================= Burgleben, Reiter und neue Aufträge =================
+const MARKGEO = new THREE.OctahedronGeometry(.24);
+const MARKMAT = { offer: new THREE.MeshBasicMaterial({ color: 0xffc83a }), turn: new THREE.MeshBasicMaterial({ color: 0x7fd0ff }) };
+const SQ = {
+  ritt: { giver: 'gunther', t: 'Der Botenritt', done: () => false,
+    d: () => RIDE.on ? (RIDE.go ? `Reite zu Pferd durch die Wegmarken (${RIDE.i}/${RIDE.pts.length}) – noch ${Math.ceil(RIDE.t)} s.` : 'Reite zu Pferd durch die erste Wegmarke vor dem Burgtor. Dann läuft die Zeit.') : 'Sprich mit Stallmeister Gunther, um den Ritt zu starten.',
+    tgt: () => RIDE.on ? { x: RIDE.pts[RIDE.i].x, z: RIDE.pts[RIDE.i].z, cave: -1 } : P2(NPCS.gunther) },
+  band: { giver: 'ortwin', t: 'Straßenräuber', done: () => S.sq.band >= 6,
+    d: () => S.sq.band >= 6 ? 'Melde dich bei Hauptmann Ortwin in Eschenfels.' : `Besiege Banditen an der Straße, im Dunkelwald oder in der Schmugglergrotte (${S.sq.band}/6).`,
+    tgt: () => { if (S.sq.band >= 6) return P2(NPCS.ortwin); let b = null, bd = 1e9; for (const e of ENEMIES) if (!e.dead && e.t === 'bandit' && e.cave < 0) { const d = Math.hypot(e.x - PL.x, e.z - PL.z); if (d < bd) { bd = d; b = e; } } return P2(b); } },
+  kraut: { giver: 'martha', t: 'Silberblatt für die Küche', done: () => S.herbs.length >= 5,
+    d: () => S.herbs.length >= 5 ? 'Bring die Kräuter zu Köchin Martha in Eschenfels.' : `Pflücke Silberblatt (${S.herbs.length}/5). Es schimmert an Waldrändern und Ufern.`,
+    tgt: () => { if (S.herbs.length >= 5) return P2(NPCS.martha); let b = null, bd = 1e9; for (const h of HERBS) if (!S.herbs.includes(h.id)) { const d = Math.hypot(h.x - PL.x, h.z - PL.z); if (d < bd) { bd = d; b = h; } } return P2(b); } },
+  ueb: { giver: 'wolfram', t: 'Waffenübung', done: () => S.sq.dummy >= 12,
+    d: () => S.sq.dummy >= 12 ? 'Sprich mit Ritter Wolfram im Burghof.' : `Triff die Übungspuppen im Burghof von Eschenfels (${S.sq.dummy}/12).`,
+    tgt: () => S.sq.dummy >= 12 ? P2(NPCS.wolfram) : P2(DUMMIES[1]) },
+  reli: { giver: 'anselm', t: 'Das goldene Kreuz', done: () => !!S.flags.kreuz,
+    d: () => S.flags.kreuz ? 'Bring das goldene Kreuz zu Kaplan Anselm in die Burgkapelle.' : 'Finde das goldene Kreuz. Rabenstein hat es geraubt – es liegt in einer Truhe vor seinem Bergfried.',
+    tgt: () => S.flags.kreuz ? P2(NPCS.anselm) : P2(CHESTS.find(c => c.fix === 'kreuz')) },
+};
+function markState(n) {
+  switch (n.id) {
+    case 'lord': return [0, 4, 6, 8].includes(S.stage) ? 'turn' : null;
+    case 'greta': return S.stage === 2 ? 'turn' : null;
+    case 'hartmut': return S.side.erz === 0 ? 'offer' : S.side.erz === 1 && S.ore.length >= 3 ? 'turn' : null;
+    case 'bruno': return S.side.ruin === 0 ? 'offer' : S.side.ruin === 2 ? 'turn' : null;
+  }
+  for (const k in SQ) if (SQ[k].giver === n.id) { const st = S.side[k]; return st === 0 ? 'offer' : st === 1 && SQ[k].done() ? 'turn' : null; }
+  return null;
+}
+function updateMarks() { for (const n of NPCLIST) { const m = markState(n); n.mark = m; n.mk.visible = !!m; if (m) n.mk.material = MARKMAT[m]; } }
+function acceptSQ(k) { S.side[k] = 1; snd('quest'); toast('Neuer Auftrag: ' + SQ[k].t); save(); }
+function finishSQ(k) { S.side[k] = 2; snd('quest'); toast('Auftrag erfüllt: ' + SQ[k].t); save(); }
+
+// Botenritt: Wegmarken auf der Straße von Eschenfels nach Norden
+const RIDE = { on: false, go: false, i: 0, t: 0, lim: 34, pts: [-60, 76, -20, 86, 20, 104, 62, 92, 100, 60, 120, 0, 132, -55].reduce((a, v, i, l) => (i % 2 ? a : a.concat([{ x: v, z: l[i + 1] }])), []) };
+function buildRide() {
+  const tg = new THREE.TorusGeometry(3.4, .3, 8, 28);
+  RIDE.pts.forEach((p, i) => {
+    const n = RIDE.pts[Math.min(i + 1, RIDE.pts.length - 1)], pv = RIDE.pts[Math.max(i - 1, 0)];
+    const m = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: i === RIDE.pts.length - 1 ? 0xff6040 : 0xffd040, transparent: true, opacity: .9 }));
+    m.position.set(p.x, groundAt(p.x, p.z) + 3.6, p.z); m.rotation.y = Math.atan2(n.x - pv.x, n.z - pv.z); m.visible = false; m.userData.dyn = true; outdoor.add(m); p.m = m;
+  });
+}
+function startRide() {
+  RIDE.on = true; RIDE.go = false; RIDE.i = 0; RIDE.t = RIDE.lim;
+  toast(S.mounted ? 'Reite durch die Wegmarke vor dem Burgtor – dann läuft die Zeit!' : 'Hol Falbe (E am Pferd oder H zum Rufen) und reite durch die Wegmarke vor dem Burgtor!', 5000);
+}
+function updateRide(dt) {
+  RIDE.pts.forEach((p, i) => { p.m.visible = RIDE.on && (i === RIDE.i || i === RIDE.i + 1); p.m.material.opacity = i === RIDE.i ? .95 : .3; p.m.scale.setScalar(i === RIDE.i ? 1 + Math.sin(TIME * 5) * .05 : .8); });
+  const el = $('ride');
+  if (!RIDE.on) { el.classList.add('hide'); return; }
+  el.classList.remove('hide'); el.textContent = `Botenritt · ${RIDE.go ? RIDE.t.toFixed(1) + ' s' : 'bereit'} · Wegmarke ${RIDE.i}/${RIDE.pts.length}`;
+  if (RIDE.go) { RIDE.t -= dt; if (RIDE.t <= 0) { RIDE.on = false; snd('die'); toast('Zu langsam! Sprich erneut mit Stallmeister Gunther.', 4000); return; } }
+  const p = RIDE.pts[RIDE.i];
+  if (curCave < 0 && Math.hypot(p.x - PL.x, p.z - PL.z) < 6) {
+    if (!S.mounted) { if (!RIDE.warn) { toast('Nur zu Pferd zählt die Wegmarke!'); RIDE.warn = 1; setTimeout(() => RIDE.warn = 0, 3000); } return; }
+    RIDE.i++; tone(880 + RIDE.i * 60, .2, 'triangle', .14); RIDE.go = true;
+    if (RIDE.i >= RIDE.pts.length) {
+      RIDE.on = false; const time = +(RIDE.lim - RIDE.t).toFixed(1);
+      if (S.side.ritt === 1) { S.horseLvl = 1; addGold(80); finishSQ('ritt'); toast(`Geschafft in ${time} s! Falbe bekommt neue Hufeisen: schneller und ausdauernder. Dazu 80 Gold.`, 6000); }
+      else if (!S.best || time < S.best) { addGold(30); toast(`Neue Bestzeit: ${time} s! 30 Gold.`, 5000); snd('quest'); }
+      else toast(`Ziel erreicht in ${time} s. Bestzeit: ${S.best} s.`, 4000);
+      if (!S.best || time < S.best) S.best = time; save();
+    }
+  }
+}
+// Silberblatt-Kräuter
+function buildHerbs() {
+  const lm = new THREE.MeshBasicMaterial({ color: 0xd8f4ff }), sm = mat(0x4a7a3a);
+  HERBPOS.forEach(([x, z], i) => {
+    const y = groundAt(x, z); if (y < WATER + .4) return;
+    const g = new THREE.Group(); g.position.set(x, y, z); g.userData.dyn = true; outdoor.add(g);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; const l = bx(.12, .5, .04, lm, Math.sin(a) * .18, .3, Math.cos(a) * .18, g, false); l.rotation.set(Math.cos(a) * .6, a, -Math.sin(a) * .6); }
+    bx(.06, .4, .06, sm, 0, .2, 0, g, false);
+    const h = { id: 'h' + i, x, z, g }; HERBS.push(h);
+    INTER.push({ x, z, r: 2.6, cave: -1, label: () => S.herbs.includes(h.id) ? null : 'Silberblatt pflücken', act: () => { S.herbs.push(h.id); g.visible = false; tone(1200, .2, 'sine', .1); tone(1600, .3, 'sine', .08, .1); toast(`Silberblatt gepflückt (${S.herbs.length})`); if (S.side.kraut === 0 && S.herbs.length === 1) toast('Köchin Martha in Eschenfels kann Silberblatt gebrauchen.'); save(); } });
+  });
+}
+// Reiter, die auf den Straßen patrouillieren
+function addRider(name, pts, color, lines) {
+  const H = makeQuad('horse', color), M = makeHuman({ cloth: 0x2a2a3a, metal: 0x8c949c, tabard: 0x2456a6, emb: 0xf0e8d0, head: 'knight', helmC: 0xa8b0b8, plume: 0x2456a6, weapon: 'lang', shield: 0x2456a6, semb: 0xf0e8d0, cape: 0x2456a6 });
+  scene.add(H.g, M.g);
+  const r = { name, H, M, pts, i: 1, dir: 1, x: pts[0][0], z: pts[0][1], yaw: 0, spd: 0, wait: 0 };
+  RIDERS.push(r);
+  INTER.push({ get x() { return r.x; }, get z() { return r.z; }, r: 3.6, cave: -1, label: () => 'Sprechen: ' + name, act: () => { r.wait = 8; say(name, pick(lines)); } });
+}
+function updateRiders(dt) {
+  for (const r of RIDERS) {
+    const d = Math.hypot(PL.x - r.x, PL.z - r.z);
+    r.H.g.visible = r.M.g.visible = curCave < 0 && d < 170;
+    let sp = 0;
+    if (r.wait > 0) { r.wait -= dt; r.yaw += angDiff(r.yaw, Math.atan2(PL.x - r.x, PL.z - r.z)) * Math.min(1, dt * 3); }
+    else {
+      const [tx0, tz0] = r.pts[r.i], tx = tx0 - r.x, tz = tz0 - r.z, td = Math.hypot(tx, tz);
+      if (td < 1.5) { r.i += r.dir; if (r.i < 0 || r.i >= r.pts.length) { r.dir *= -1; r.i += 2 * r.dir; r.wait = 3; } }
+      else if (d > 4.5) { sp = 6.5; r.x += tx / td * sp * dt; r.z += tz / td * sp * dt; r.yaw += angDiff(r.yaw, Math.atan2(tx, tz)) * Math.min(1, dt * 3); }
+    }
+    r.spd = lerp(r.spd, sp, Math.min(1, dt * 3));
+    if (!r.H.g.visible) continue;
+    const y = groundAt(r.x, r.z);
+    r.H.g.position.set(r.x, y, r.z); r.H.g.rotation.y = r.yaw; animQuad(r.H, dt, r.spd / 9, -1);
+    r.M.g.position.set(r.x - Math.sin(r.yaw) * .1, y + 1.35 + r.H.body.position.y - 1.65, r.z - Math.cos(r.yaw) * .1); r.M.g.rotation.y = r.yaw;
+    animHuman(r.M, dt, 0, -1, false, true);
+  }
+}
+function buildCastleLife() {
+  const serf = (cl, sk) => ({ cloth: cl, skirt: sk, head: sk ? 'kerchief' : 'hair', helmC: sk ? 0xe8dcc0 : 0x5a3a20, sleeve: 0xe8dcc0 });
+  const guard = { cloth: 0x2a2a3a, metal: 0x8c949c, tabard: 0x2456a6, emb: 0xf0e8d0, head: 'kettle', weapon: 'lang', shield: 0x2456a6, semb: 0xf0e8d0 };
+  addNPC('gunther', 'Stallmeister Gunther', -72, 40, -PI / 2, { cloth: 0x6a4a2a, tabard: 0x3a2a1a, head: 'hat', helmC: 0x4a3a2a, beard: 0x7a5a3a }, talkGunther, { path: [[-72, 38], [-72, 46], [-70, 42]] });
+  addNPC('ortwin', 'Hauptmann Ortwin', -46, 58, 0, { ...guard, head: 'knight', helmC: 0xa8b0b8, plume: 0xc8372d, cape: 0x2456a6 }, talkOrtwin, { path: [[-46, 58], [-46, 34], [-70, 33], [-64, 60]] });
+  addNPC('martha', 'Köchin Martha', -48, 26, -PI / 2, { cloth: 0x8a5a3a, skirt: 0xe8dcc0, head: 'kerchief', helmC: 0xf0f0e8, sleeve: 0xe8dcc0 }, talkMartha, { path: [[-48.5, 26], [-52, 36], [-50, 46], [-52, 36]] });
+  addNPC('wolfram', 'Ritter Wolfram', -68, 53, PI, { ...guard, head: 'knight', helmC: 0xb8c0c8, plume: 0xe6b54a, shield: 0x8a1d2a, tabard: 0x8a1d2a }, talkWolfram, { drill: 1 });
+  addNPC('anselm', 'Kaplan Anselm', -69, 56, PI / 2, { cloth: 0x2a2a2a, skirt: 0x2a2a2a, head: 'bald', sleeve: 0x2a2a2a, tabard: 0xe8e0d0 }, talkAnselm, { path: [[-69, 56], [-64, 57], [-66, 52]] });
+  const ln = ['Lord Konrad hat seit dem Raub kaum geschlafen. Bring ihm die Krone zurück!', 'Stallmeister Gunther sucht immer schnelle Reiter.', 'Hauptmann Ortwin zahlt guten Sold für jeden Straßenräuber.', 'Köchin Martha schimpft, weil ihr das Silberblatt ausgeht.', 'Ritter Wolfram übt jeden Tag an den Puppen. Frag ihn nach einem Kniff!', 'Der Kaplan betet jede Nacht für das goldene Kreuz.'];
+  [['berta', 'Magd Berta', serf(0x8a3a3a, 0x5a3a2a), [[-50, 44], [-56, 58], [-64, 46], [-55, 53]]], ['paul', 'Knecht Paul', serf(0x6a5a3a), [[-72, 49], [-49, 54]]],
+   ['hugo', 'Wache Hugo', guard, [[-80, 60], [-40, 60]]], ['lene', 'Magd Lene', serf(0x3a5a7a, 0x2a3a4a), [[-47, 40], [-60, 46], [-58, 32]]]].forEach(([id, n, m, path], i) =>
+    addNPC(id, n, path[0][0], path[0][1], 0, m, nn => say(nn.name, ln[(i + Math.floor(TIME / 15)) % ln.length]), { path }));
+  const rl = ['Die Straße ist ruhig – dank Rittern wie dir.', 'Reite mit uns! Gunther im Stall weiß, wie man Falbe schneller macht.', 'Wir halten die Straßen frei von Gesindel. Ortwin sucht noch Helfer.', 'Halt dich vom Norden fern, dort stehen Rabensteins Wachen.'];
+  addRider('Reiter Dietrich', [[-60, 72], [-20, 86], [20, 104], [30, 106]], 0x5a3a22, rl);
+  addRider('Reiterin Adelheid', [[-60, 72], [-62, 0], [-55, -80], [-50, -128]], 0xd8d0c0, rl);
+  buildRide(); buildHerbs();
+}
+function talkGunther(n) {
+  const st = S.side.ritt;
+  if (st === 0) say(n.name, 'Ich bin Gunther, Stallmeister von Eschenfels. Falbe ist ein gutes Pferd – aber ist sie auch schnell? Reite den Botenweg vom Burgtor über Lindental bis zur Nordstraße: sieben Wegmarken in ' + RIDE.lim + ' Sekunden. Schaffst du es, bekommt Falbe neue Hufeisen – und du 80 Gold.', [{ t: 'Ich reite!', f: () => { acceptSQ('ritt'); startRide(); } }, { t: 'Später.', f: null }]);
+  else if (RIDE.on) say(n.name, 'Worauf wartest du? Die Wegmarken leuchten – reite, reite!');
+  else if (st === 1) say(n.name, 'Das war knapp daneben. Noch ein Versuch? Galoppiere mit Shift, aber lass Falbe zwischendurch verschnaufen.', [{ t: 'Neuer Versuch', f: startRide }, { t: 'Später.', f: null }]);
+  else say(n.name, `Falbe läuft wie der Wind! Deine Bestzeit: ${S.best} s. Für jede neue Bestzeit gibt es 30 Gold.`, [{ t: 'Ritt starten', f: startRide }, { t: 'Danke, Gunther.', f: null }]);
+}
+function talkOrtwin(n) {
+  const st = S.side.band;
+  if (st === 0) say(n.name, 'Hauptmann Ortwin, Wache von Eschenfels. Räuber lauern unseren Händlern auf – an der Straße nach Lindental, im Dunkelwald und in der Schmugglergrotte. Besiege sechs von ihnen, dann ist dir der Sold sicher.', [{ t: 'Ich räume die Straßen auf.', f: () => acceptSQ('band') }, { t: 'Nicht jetzt.', f: null }]);
+  else if (st === 1 && S.sq.band < 6) say(n.name, `Noch ${6 - S.sq.band} Räuber. Wer an der Straße lauert, ist meist nicht allein.`);
+  else if (st === 1) say(n.name, 'Sechs Räuber weniger! Die Händler danken es dir. Hier ist dein Sold: 70 Gold und drei Heiltränke.' + (S.weap.includes('lang') ? '' : ' Und nimm dieses Langschwert aus der Waffenkammer.'), [{ t: 'Danke, Hauptmann.', f: () => { addGold(70); S.pot += 3; gainItem('w', 'lang'); finishSQ('band'); } }]);
+  else say(n.name, pick(['Die Straßen sind sicherer seit du da bist.', 'Wenn du Wachdienst suchst, Hugo patrouilliert den Hof.']));
+}
+function talkMartha(n) {
+  const st = S.side.kraut, have = S.herbs.length;
+  if (st === 0) say(n.name, 'Ach, ein hungriger Ritter? Später! Die Vorräte sind knapp, und der Lord hustet. Silberblatt hilft – es wächst an Waldrändern und am Wasser und schimmert silbern. Bring mir fünf Blätter, dann braue ich dir Heiltränke.' + (have ? ` Oh, du hast ja schon ${have}!` : ''), [{ t: 'Ich suche Silberblatt.', f: () => acceptSQ('kraut') }, { t: 'Später.', f: null }]);
+  else if (st === 1 && have < 5) say(n.name, `Noch ${5 - have} Blätter, mein Lieber. Folge dem hellen Zeichen auf deinem Kompass.`);
+  else if (st === 1) say(n.name, 'Wunderbar frisch! Hier, vier Heiltränke – und 20 Gold vom Lord für deine Mühe.', [{ t: 'Danke, Martha!', f: () => { S.pot += 4; addGold(20); finishSQ('kraut'); } }]);
+  else say(n.name, pick(['Heute gibt es Eintopf mit Silberblatt. Der Lord hustet schon weniger!', 'Wenn du noch Silberblatt findest, bring es ruhig vorbei.']));
+}
+function talkWolfram(n) {
+  const st = S.side.ueb;
+  if (st === 0) say(n.name, 'Ein Ritter, der nicht übt, ist bald ein toter Ritter. Schlag zwölfmal auf die Übungspuppen hier im Hof – mit Wucht! Dann zeige ich dir einen Kniff.', [{ t: 'Ich übe.', f: () => { S.sq.dummy = 0; acceptSQ('ueb'); } }, { t: 'Später.', f: null }]);
+  else if (st === 1 && S.sq.dummy < 12) say(n.name, `${S.sq.dummy} von 12 Treffern. Weiter, nicht träumen!`);
+  else if (st === 1) say(n.name, 'Gute Schläge! Hier der Kniff: Dreh die Hüfte mit – deine Hiebe treffen jetzt härter (+3 Schaden). Und vergiss nicht: Mit dem Schild fängst du fast jeden Hieb ab.', [{ t: 'Danke, Herr Wolfram.', f: () => { S.bonus = (S.bonus || 0) + 3; gainXP(60); finishSQ('ueb'); } }]);
+  else say(n.name, pick(['Ein Schlag aus dem Galopp trifft weiter als zu Fuß.', 'Blocke, wenn der Gegner ausholt, und schlag zurück, wenn er sich verausgabt hat.']));
+}
+function talkAnselm(n) {
+  const st = S.side.reli;
+  if (st === 0) say(n.name, 'Friede sei mit dir. Rabensteins Männer haben auch das goldene Kreuz unserer Kapelle geraubt. Es soll in seiner Burg liegen, in einer Truhe vor dem Bergfried. Bringst du es zurück, sollst du gesegnet sein.' + (S.flags.kreuz ? ' … Aber du trägst es ja bei dir!' : ''), [{ t: 'Ich bringe es zurück.', f: () => acceptSQ('reli') }, { t: 'Später, Vater.', f: null }]);
+  else if (st === 1 && !S.flags.kreuz) say(n.name, 'Das Kreuz liegt hinter Rabensteins Tor. Möge Gott dir den Weg öffnen.');
+  else if (st === 1) say(n.name, 'Das Kreuz! Endlich wieder an seinem Platz. Empfange den Segen der Kapelle: Deine Lebenskraft wächst. Und nimm 120 Gold aus dem Opferstock.', [{ t: 'Amen.', f: () => { S.maxhp += 20; S.hp = S.maxhp; addGold(120); finishSQ('reli'); } }]);
+  else say(n.name, 'Gott segne dich, Ritter. Die Kapelle steht dir immer offen.');
+}
+
 // ================= Aktionen =================
 function openChest(c) {
   if (c.open) return; c.open = true; if (!S.opened.includes(c.id)) S.opened.push(c.id);
   snd('chest'); const got = [];
   if (c.fix === 'karte') { S.flags.map = true; got.push('die alte Bergmannskarte'); }
+  else if (c.fix === 'kreuz') { S.flags.kreuz = true; got.push('das goldene Kreuz der Kapelle von Eschenfels'); }
   else {
     const g = c.tier === 1 ? 10 + Math.floor(rnd() * 35) : 30 + Math.floor(rnd() * 70); S.gold += g; got.push(g + ' Gold');
     if (rnd() < .55) { S.pot++; got.push('einen Heiltrank'); }
@@ -1197,10 +1383,11 @@ function setCave(i) {
   if (i >= 0) CAVES[i].lights.slice(0, 3).forEach((l, k) => caveLights[k].position.set(l.x, 3.5, l.z));
   caveLights.forEach((l, k) => l.intensity = i >= 0 && CAVES[i].lights[k] ? 1.4 : 0);
   sun.castShadow = i < 0 && S.shadows;
+  camera.far = i < 0 ? 320 : 90; camera.updateProjectionMatrix();
 }
 
 // ================= Kampf =================
-function playerDmg() { return WEAP[S.w].d + (S.lvl - 1) * 2; }
+function playerDmg() { return WEAP[S.w].d + (S.lvl - 1) * 2 + (S.bonus || 0); }
 function playerHit() {
   const fx = Math.sin(PL.yaw), fz = Math.cos(PL.yaw), range = (S.mounted ? 3.6 : 2.7) + (WEAP[S.w].len > 1.1 ? .3 : 0);
   let any = false;
@@ -1217,6 +1404,12 @@ function playerHit() {
     sparks(e.x, e.y + 1.2, e.z, crit ? 14 : 8, 0xffe0a0);
     if (e.hp <= 0) killEnemy(e);
   }
+  if (curCave < 0) for (const d of DUMMIES) {
+    const dx = d.x - PL.x, dz = d.z - PL.z, dd = Math.hypot(dx, dz);
+    if (dd > range + .4 || (dx * fx + dz * fz) / (dd || 1) < .2) continue;
+    any = true; d.w = 1; sparks(d.x, PL.y + 1.5, d.z, 6, 0xd8c090);
+    if (S.side.ueb === 1 && S.sq.dummy < 12) { S.sq.dummy++; floatText(d.x, PL.y + 2.4, d.z, S.sq.dummy + '/12', 'gold'); }
+  }
   if (any) snd('hit');
 }
 function killEnemy(e) {
@@ -1225,6 +1418,7 @@ function killEnemy(e) {
   const g = e.D.g[0] + Math.floor(rnd() * (e.D.g[1] - e.D.g[0] + 1));
   if (g > 0) { S.gold += g; floatText(e.x, e.y + 1.5, e.z, '+' + g + ' Gold', 'gold'); snd('coin'); }
   gainXP(e.D.xp);
+  if ((e.t === 'bandit' || e.t === 'grimbart') && S.side.band === 1 && S.sq.band < 6) { S.sq.band++; toast(`Straßenräuber: ${S.sq.band}/6`, 1800); }
   if (e.t === 'wolf' && S.stage === 1) { S.wolf++; toast(`Wölfe: ${Math.min(S.wolf, 5)}/5`, 1800); }
   if (e.uid === 'grimbart') { S.flags.key = true; toast('Grimbart ist besiegt! Du nimmst ihm den Torschlüssel von Rabenstein ab.', 5000); }
   if (e.uid === 'knochen') { if (S.side.ruin === 1) S.side.ruin = 2; toast('Der Knochenritter zerfällt zu Staub. Seine Seele ist frei.', 4500); }
@@ -1289,9 +1483,9 @@ function updatePlayer(dt) {
   const dx = fx * mz + rx * mx, dz = fz * mz + rz * mx, mag = Math.min(1, Math.hypot(dx, dz));
   const M = S.mounted, blocking = IN.block && !M && !PL.swim;
   const sprint = (IN.sprint || IN.run) && mag > .1 && PL.st > 1;
-  let sp = M ? (sprint ? 24 : 13) : (sprint ? 9.5 : 5.8);
+  const hl = S.horseLvl || 0; let sp = M ? (sprint ? 24 + hl * 5 : 13 + hl * 2) : (sprint ? 9.5 : 5.8);
   if (blocking) sp = 2.4; if (PL.atk >= 0 && !M) sp *= .35; if (PL.swim) sp = M ? 7 : 3.4;
-  if (sprint) PL.st -= dt * (M ? 7 : 17);
+  if (sprint) PL.st -= dt * (M ? 7 - hl * 3 : 17);
   else if (!blocking) PL.st = Math.min(100, PL.st + dt * (PL.atk >= 0 ? 6 : 24));
   PL.st = Math.max(0, PL.st);
   const acc = Math.min(1, dt * (M ? 3.5 : 10));
@@ -1330,6 +1524,10 @@ function updatePlayer(dt) {
   } else g.position.set(PL.x, PL.y + (PL.swim ? 0 : 0), PL.z);
   g.rotation.y = PL.yaw;
   animHuman(PL.P, dt, M ? 0 : spd / 5.8, PL.atk, blocking, M);
+  if (M && spd > 3) { const st = Math.floor(horse.P.ph / PI); if (st !== horse.step) { horse.step = st; noise(.06, .22 + Math.min(.2, spd / 100), 160); } }
+  const fov = 62 + (M ? clamp((spd - 12) / 14, 0, 1) * 10 : 0);
+  if (Math.abs(camera.fov - fov) > .05) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 3)); camera.updateProjectionMatrix(); }
+  updateRide(dt);
 }
 function updateHorse(dt) {
   if (!S.mounted) {
@@ -1425,7 +1623,14 @@ function updateNPCs(dt) {
     if (curCave >= 0 || d > 110) continue;
     let sp = 0;
     if (d < 5 || n.talking) n.yaw += angDiff(n.yaw, Math.atan2(PL.x - n.x, PL.z - n.z)) * Math.min(1, dt * 4);
-    else if (n.wander) {
+    else if (n.path) {
+      if (n.wt > 0) n.wt -= dt;
+      else {
+        const [tx0, tz0] = n.path[n.pi], tx = tx0 - n.x, tz = tz0 - n.z, td = Math.hypot(tx, tz);
+        if (td < .6) { n.pi = (n.pi + 1) % n.path.length; n.wt = 2 + rnd() * 5; }
+        else { sp = n.spd || 1.5; n.x += tx / td * sp * dt; n.z += tz / td * sp * dt; n.yaw += angDiff(n.yaw, Math.atan2(tx, tz)) * Math.min(1, dt * 4); }
+      }
+    } else if (n.wander) {
       n.wt -= dt;
       if (n.wt < 0) { n.wt = 4 + rnd() * 8; const L = LOC.dorf, a = rnd() * TAU, r = 6 + rnd() * n.wander; n.tx = L.x + Math.cos(a) * r; n.tz = L.z + Math.sin(a) * r; }
       const tx = n.tx - n.x, tz = n.tz - n.z, td = Math.hypot(tx, tz);
@@ -1433,8 +1638,12 @@ function updateNPCs(dt) {
     } else n.yaw += angDiff(n.yaw, n.home) * Math.min(1, dt);
     n.y = groundAt(n.x, n.z);
     g.position.set(n.x, n.y, n.z); g.rotation.y = n.yaw;
-    animHuman(n.P, dt, sp / 5, -1, false, false);
+    if (n.drill && d >= 5 && !n.talking) { n.yaw += angDiff(n.yaw, n.home) * Math.min(1, dt * 4); n.at -= dt; if (n.at < 0 && n.atk < 0) { n.atk = 0; n.at = 1 + rnd() * 1.5; } }
+    if (n.atk >= 0) { n.atk += dt / .55; if (n.atk >= .5 && !n.hitd) { n.hitd = true; const dm = DUMMIES[0]; if (dm && Math.hypot(dm.x - n.x, dm.z - n.z) < 4) { dm.w = .7; if (d < 40) noise(.08, .15, 500); } } if (n.atk >= 1) { n.atk = -1; n.hitd = false; } }
+    animHuman(n.P, dt, sp / 5, n.atk, false, false);
+    n.mk.rotation.y += dt * 2; n.mk.position.y = 2.75 + Math.sin(TIME * 3) * .12;
   }
+  updateRiders(dt);
   for (const s of SHEEP) {
     s.wt -= dt; if (s.wt < 0) { s.wt = 3 + rnd() * 6; s.tx = -165 + rnd() * 14; s.tz = 148 + rnd() * 10; }
     const tx = s.tx - s.x, tz = s.tz - s.z, td = Math.hypot(tx, tz); let sp = 0;
@@ -1446,7 +1655,7 @@ function updateNPCs(dt) {
 
 // ================= Welt-Animation, Tageszeit =================
 const cDay = new THREE.Color(0x9cc8ef), cDusk = new THREE.Color(0xe9a070), cNight = new THREE.Color(0x0d1630), cCave = new THREE.Color(0x07080b), skyC = new THREE.Color();
-let night = 0;
+let night = 0, lodT = 0;
 function updateWorld(dt) {
   if (mode === 'play') S.time = (S.time + dt / 30) % 24;
   const a = (S.time - 6) / 12 * PI, sh = Math.sin(a);
@@ -1457,7 +1666,7 @@ function updateWorld(dt) {
     scene.background.copy(cCave); scene.fog.color.copy(cCave); scene.fog.near = 4; scene.fog.far = 48;
     hemi.intensity = .5; hemi.color.setHex(0x9aa8c8); hemi.groundColor.setHex(0x4a3c30); sun.intensity = 0; torch.intensity = 1.7; torch.distance = 30; stars.visible = sunDisc.visible = moonDisc.visible = false;
   } else {
-    scene.background.copy(skyC); scene.fog.color.copy(skyC); scene.fog.near = 70; scene.fog.far = lerp(330, 200, night);
+    scene.background.copy(skyC); scene.fog.color.copy(skyC); scene.fog.near = 70; scene.fog.far = lerp(290, 190, night);
     stars.visible = sunDisc.visible = moonDisc.visible = true; hemi.color.setHex(0xd6ecff); hemi.groundColor.setHex(0x5a5a32);
     const day = sh > -.05;
     const sx = Math.cos(a), sy = Math.sin(a);
@@ -1466,8 +1675,8 @@ function updateWorld(dt) {
     sun.intensity = day ? .25 + .75 * clamp(sh * 2.5, 0, 1) : .28;
     sun.color.setHex(day ? (sh < .25 ? 0xffc890 : 0xfff0d0) : 0x9ab0e0);
     hemi.intensity = .3 + .5 * clamp(sh * 2 + .3, 0, 1);
-    sunDisc.position.set(camera.position.x + sx * 600, sy * 600, camera.position.z + 270); sunDisc.lookAt(camera.position);
-    moonDisc.position.set(camera.position.x - sx * 600, -sy * 600, camera.position.z + 270); moonDisc.lookAt(camera.position);
+    sunDisc.position.set(camera.position.x + sx * 340, sy * 340, camera.position.z + 150); sunDisc.lookAt(camera.position);
+    moonDisc.position.set(camera.position.x - sx * 340, -sy * 340, camera.position.z + 150); moonDisc.lookAt(camera.position);
     stars.position.set(camera.position.x, 0, camera.position.z); stars.material.opacity = clamp(-sh * 3, 0, 1);
     torch.intensity = night * 1.1; torch.distance = 22;
   }
@@ -1475,6 +1684,11 @@ function updateWorld(dt) {
   winMat.emissive.setRGB(night * .9, night * .6, night * .25);
   for (const f of FLAMES) { if (!f.parent.visible && f.parent !== outdoor) continue; const k = 1 + Math.sin(TIME * 13 + f.userData.ph) * .12 + Math.sin(TIME * 7.3 + f.userData.ph) * .08; f.scale.set(k, 1 + (k - 1) * 2.5, k); }
   caveLights.forEach((l, i) => { if (l.intensity > 0) l.intensity = 1.3 + Math.sin(TIME * 11 + i * 3) * .12; });
+  lodT -= dt;
+  if (lodT < 0 && curCave < 0) {
+    lodT = .25; const cx0 = camera.position.x, cz0 = camera.position.z, ff = scene.fog.far + 15;
+    for (const m of LODS) { const L = m.userData.lod; m.visible = Math.hypot(L.x - cx0, L.z - cz0) - L.r < (L.d === 1 ? ff : L.d); }
+  }
   if (curCave < 0) {
     for (const b of BANNERS) {
       const p = b.geometry.attributes.position, base = b.userData.base, s = b.userData.s;
@@ -1486,12 +1700,13 @@ function updateWorld(dt) {
     for (const b of BIRDS) { b.a += dt * b.s; b.g.position.set(b.cx + Math.cos(b.a) * b.r, b.h + Math.sin(b.a * 2) * 2, b.cz + Math.sin(b.a) * b.r); b.g.rotation.y = -b.a; const f = Math.sin(TIME * 9 + b.cx) * .5; b.w1.rotation.z = f; b.w2.rotation.z = -f; }
     for (const s of SMOKE) {
       if (Math.hypot(s.x - cx, s.z - cz) > 120) continue;
-      s.t -= dt; if (s.t < 0 && s.parts.length < 6) { s.t = .6; const m = new THREE.Mesh(sparkGeo, new THREE.MeshLambertMaterial({ color: 0xbbbbbb, transparent: true, opacity: .55, depthWrite: false })); m.position.set(s.x, s.y, s.z); outdoor.add(m); s.parts.push({ m, l: 0 }); }
+      s.t -= dt; if (s.t < 0 && s.parts.length < 6) { s.t = .6; const m = new THREE.Mesh(sparkGeo, new THREE.MeshLambertMaterial({ color: 0xbbbbbb, transparent: true, opacity: .55, depthWrite: false })); m.castShadow = false; m.position.set(s.x, s.y, s.z); outdoor.add(m); s.parts.push({ m, l: 0 }); }
       for (let i = s.parts.length - 1; i >= 0; i--) { const q = s.parts[i]; q.l += dt; q.m.position.y += dt * 1.4; q.m.position.x += dt * .6; const sc = 4 + q.l * 8; q.m.scale.setScalar(sc); q.m.material.opacity = .5 * (1 - q.l / 3.6); if (q.l > 3.6) { outdoor.remove(q.m); s.parts.splice(i, 1); } }
     }
   }
   // Fallgatter
   const py = S.gate ? 6.5 : 0; portcullis.position.y = lerp(portcullis.position.y, groundAt(150, -175) + py, Math.min(1, dt * .8));
+  for (const d of DUMMIES) { d.w *= Math.pow(.04, dt); d.g.rotation.z = Math.sin(TIME * 22) * d.w * .35; }
   for (const c of CHESTS) if (c.open && c.lid.rotation.x > -1.9) c.lid.rotation.x = Math.max(-1.9, c.lid.rotation.x - dt * 4);
   for (let i = SPARK.length - 1; i >= 0; i--) { const s = SPARK[i]; s.life -= dt; s.vy -= 18 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt; if (s.life < 0) { scene.remove(s.m); s.m.material.dispose(); SPARK.splice(i, 1); } }
 }
@@ -1509,7 +1724,14 @@ function updateInteract() {
   if (curInter && !PL.dead) { pr.classList.remove('hide'); pr.innerHTML = '<kbd>' + (touchMode ? 'Aktion' : padOn ? '□' : 'E') + '</kbd>'; pr.append(curInter.l); }
   else if (S.mounted && !PL.dead) { pr.classList.remove('hide'); pr.innerHTML = '<kbd>' + (touchMode ? 'Aktion' : padOn ? '□' : 'E') + '</kbd>Absitzen'; }
   else pr.classList.add('hide');
+  if (touchMode) {
+    const l = curInter ? curInter.l : S.mounted ? 'Absitzen' : '', b = $('tUse');
+    const w = !l ? 'Aktion' : l.startsWith('Sprechen') ? 'Reden' : l.startsWith('Betreten') ? 'Betreten' : l.startsWith('Höhle') ? 'Raus' : /Truhe|Kiste/.test(l) ? 'Öffnen' : l.startsWith('Aufsitzen') ? 'Reiten' : l.startsWith('Absitzen') ? 'Absitzen' : l.startsWith('Eisenerz') ? 'Abbauen' : l.startsWith('Silberblatt') ? 'Pflücken' : 'Aktion';
+    if (b.textContent !== w) b.textContent = w; b.classList.toggle('ready', !!l);
+    const hb = $('tHorse'), hw = S.mounted ? 'Absitzen' : Math.hypot(horse.x - PL.x, horse.z - PL.z) < 4 ? 'Aufsitzen' : 'Pferd rufen'; if (hb.textContent !== hw) hb.textContent = hw;
+  }
 }
+function horseBtn() { if (S.mounted) dismount(); else if (Math.hypot(horse.x - PL.x, horse.z - PL.z) < 4) mount(); else whistle(); }
 function doUse() {
   if (mode !== 'play' || PL.dead) return;
   if (curInter) { curInter.it.act(); return; }
@@ -1544,6 +1766,7 @@ function drawMap(ctx, size, cx, cz, scale, rot, labels) {
       for (const c of CHESTS) if (c.open && c.cave < 0) { ctx.fillStyle = '#e6b54a'; ctx.fillRect(c.x - 1.5, c.z - 1.5, 3, 3); }
     }
   }
+  if (curCave < 0) for (const n of NPCLIST) if (n.mark) { ctx.fillStyle = n.mark === 'offer' ? '#ffc83a' : '#7fd0ff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1 / scale; const q = (labels ? 5 : 3.5) / scale * (labels ? 1 : 1.6); ctx.beginPath(); ctx.moveTo(n.x, n.z - q); ctx.lineTo(n.x + q * .7, n.z); ctx.lineTo(n.x, n.z + q); ctx.lineTo(n.x - q * .7, n.z); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   const tg = [resolveTarget(mainTarget()), ...sideTargets().map(resolveTarget)];
   tg.forEach((t, i) => { if (!t) return; ctx.fillStyle = i ? '#cfd8e6' : '#e6b54a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5 / scale; ctx.beginPath(); ctx.arc(t.x, t.z, (labels ? 6 : 3.5) / scale * (labels ? 1 : 2), 0, TAU); ctx.fill(); ctx.stroke(); });
   if (curCave < 0 || !labels) {
@@ -1601,7 +1824,7 @@ function updateHUD(dt, act) {
   $('stats').innerHTML = `<b>${S.gold}</b> Gold · <b>${S.pot}</b> Heiltränke<br>${WEAP[S.w].n} (${playerDmg()}) · ${ARM[S.a].n}<br>${h} Uhr`;
   const q = $('quests'); q.innerHTML = '';
   const add = (t, d, side) => { const e = document.createElement('div'); if (side) e.className = 'side'; const bb = document.createElement('b'); bb.textContent = t; e.append(bb, d); q.appendChild(e); };
-  add(MAIN[S.stage].t, MAIN[S.stage].d()); sideList().forEach(s => add(s.t, s.d, 1));
+  updateMarks(); add(MAIN[S.stage].t, MAIN[S.stage].d()); sideList().slice(0, innerHeight < 560 ? 1 : 3).forEach(s => add(s.t, s.d, 1));
   updateCompass(); drawMini();
   if (curCave < 0) {
     let here = ''; for (const k in LOC) { const L = LOC[k]; if (Math.hypot(PL.x - L.x, PL.z - L.z) < L.r) { here = k; break; } }
@@ -1642,7 +1865,7 @@ function openMenu() {
   btn('Neues Spiel', () => { el.innerHTML = '<h2>Wirklich neu beginnen?</h2><p>Dein Fortschritt geht verloren.</p>'; const r = document.createElement('div'); r.className = 'row'; const y = document.createElement('button'); y.textContent = 'Ja, neu beginnen'; y.className = 'gold'; y.onclick = () => { try { localStorage.removeItem(SKEY); } catch (e) {} newGame(); closePanels(); }; const n = document.createElement('button'); n.textContent = 'Abbrechen'; n.onclick = () => { closePanels(); openMenu(); }; r.append(y, n); el.appendChild(r); });
   el.appendChild(row);
   const k = document.createElement('p'); k.style.cssText = 'color:var(--mute);font-size:14px;line-height:1.7;margin-top:14px';
-  k.textContent = 'Steuerung: WASD laufen · Maus umsehen · Linksklick Schlag · Rechtsklick Block · Shift rennen bzw. galoppieren · Leertaste springen · E sprechen, öffnen, auf- und absitzen · Q Heiltrank · H Pferd rufen · M Karte · I Inventar · Esc Menü. Controller: linker Stick laufen, rechter Stick Kamera, R1/R2 Schlag, L1/L2 Block, Kreuz springen, Viereck Aktion, Dreieck Trank, L3 rennen, Kreis Pferd rufen, Options Menü, Touchpad/Share Karte.';
+  k.textContent = 'Steuerung: WASD laufen · Maus umsehen · Linksklick Schlag · Rechtsklick Block · Shift rennen bzw. galoppieren · Leertaste springen · E sprechen, öffnen, auf- und absitzen · Q Heiltrank · H Pferd rufen · M Karte · I Inventar · Esc Menü. Controller: linker Stick laufen, rechter Stick Kamera, R1/R2 Schlag, L1/L2 Block, Kreuz springen, Viereck Aktion, Dreieck Trank, L3 rennen, Kreis Pferd rufen oder aufsitzen, Options Menü, Touchpad/Share Karte.';
   el.appendChild(k); el.classList.remove('hide');
 }
 function closePanels() { ['inv', 'menu', 'map'].forEach(i => $(i).classList.add('hide')); if (!$('dlg').classList.contains('hide')) closeDlg(); if (mode === 'ui' && $('dead').classList.contains('hide') && $('ending').classList.contains('hide')) mode = 'play'; }
@@ -1656,12 +1879,13 @@ function snapshot() {
 function save() { if (mode === 'title') return; try { localStorage.setItem(SKEY, JSON.stringify(snapshot())); } catch (e) {} }
 function loadSaved() { try { const s = localStorage.getItem(SKEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function applyState(d) {
-  S = Object.assign(DEF(), d || {}); S.flags = S.flags || {}; S.side = Object.assign({ erz: 0, ruin: 0 }, S.side || {});
+  S = Object.assign(DEF(), d || {}); S.flags = S.flags || {}; S.side = Object.assign(DEF().side, S.side || {}); S.sq = Object.assign(DEF().sq, S.sq || {}); RIDE.on = false;
   PL.x = S.pos[0]; PL.z = S.pos[2]; camYaw = S.yaw || 0; PL.st = S.st ?? 100; PL.dead = false; PL.atk = -1; PL.vx = PL.vz = 0;
   if (PL.P) PL.P.g.rotation.set(0, 0, 0);
   horse.x = S.horse[0]; horse.z = S.horse[1];
   for (const c of CHESTS) { c.open = S.opened.includes(c.id); c.lid.rotation.x = c.open ? -1.9 : 0; }
   for (const o of ORES) o.m.scale.setScalar(S.ore.includes(o.id) ? .5 : 1);
+  for (const h of HERBS) h.g.visible = !S.herbs.includes(h.id);
   for (const e of ENEMIES) { if (e.uid && S.dead.includes(e.uid)) { e.dead = true; e.dt = 99; e.P.g.visible = false; } else { e.dead = false; e.hp = e.D.hp; e.x = e.hx; e.z = e.hz; e.st = 'idle'; e.P.g.visible = true; e.P.g.rotation.set(0, 0, 0); } }
   portcullis.userData.col.off = !!S.gate;
   setCave(S.cave >= 0 && S.cave < CAVES.length ? S.cave : -1);
@@ -1728,25 +1952,39 @@ $('endB').onclick = () => { $('ending').classList.add('hide'); mode = 'play'; };
 // Touch
 const joy = $('joy');
 let jt = null, ct = null;
-function enableTouch() { if (touchMode) return; touchMode = true; $('touch').classList.remove('hide'); }
+function enableTouch() { if (touchMode) return; touchMode = true; document.body.classList.add('touch'); $('touch').classList.remove('hide'); layoutTouch(); sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } PRMAX = Math.min(PRMAX, 1.3); setPR(Math.min(curPR, PRMAX)); }
 addEventListener('touchstart', () => enableTouch(), { passive: true, once: true });
 canvas.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'touch' || mode !== 'play') return; enableTouch(); initAudio();
-  if (e.clientX < innerWidth * .45 && !jt) { jt = { id: e.pointerId, x: e.clientX, y: e.clientY }; joy.style.display = 'block'; joy.style.left = e.clientX + 'px'; joy.style.top = e.clientY + 'px'; }
+  if (e.clientX < innerWidth * .45 && !jt) { jt = { id: e.pointerId, x: e.clientX, y: e.clientY }; joy.style.display = 'block'; joy.classList.remove('idle'); joy.style.left = e.clientX + 'px'; joy.style.top = e.clientY + 'px'; }
   else if (!ct) ct = { id: e.pointerId, x: e.clientX, y: e.clientY };
 });
 canvas.addEventListener('pointermove', e => {
   if (jt && e.pointerId === jt.id) { let dx = e.clientX - jt.x, dy = e.clientY - jt.y; const l = Math.hypot(dx, dy), m = 50; if (l > m) { dx *= m / l; dy *= m / l; } joy.firstChild.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; IN.jx = dx / m; IN.jy = -dy / m; }
   if (ct && e.pointerId === ct.id) { camYaw -= (e.clientX - ct.x) * .008; camPitch = clamp(camPitch + (e.clientY - ct.y) * .005, -.35, 1.2); ct.x = e.clientX; ct.y = e.clientY; }
 });
-const endPtr = e => { if (jt && e.pointerId === jt.id) { jt = null; IN.jx = IN.jy = 0; joy.style.display = 'none'; joy.firstChild.style.transform = ''; } if (ct && e.pointerId === ct.id) ct = null; };
+const endPtr = e => { if (jt && e.pointerId === jt.id) { jt = null; IN.jx = IN.jy = 0; joyHome(); joy.firstChild.style.transform = ''; } if (ct && e.pointerId === ct.id) ct = null; };
 canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
 document.querySelectorAll('#tbtns button').forEach(b => {
   const k = b.dataset.b;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); b.classList.add('pressed'); if (k === 'atk') IN.atk = true; if (k === 'block') IN.block = true; if (k === 'jump') IN.jump = true; if (k === 'use') doUse(); if (k === 'pot') IN.pot = true; if (k === 'run') { IN.run = !IN.run; b.classList.toggle('act', IN.run); } });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); b.classList.add('pressed'); if (k === 'atk') IN.atk = true; if (k === 'block') IN.block = true; if (k === 'jump') IN.jump = true; if (k === 'use') doUse(); if (k === 'pot') IN.pot = true; if (k === 'horse') horseBtn(); if (k === 'run') { IN.run = !IN.run; b.classList.toggle('on', IN.run); } });
   const up = () => { b.classList.remove('pressed'); if (k === 'block') IN.block = false; };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
 });
+function joyHome() { joy.style.display = 'block'; joy.style.left = Math.max(90, innerWidth * .1) + 'px'; joy.style.top = (innerHeight - Math.max(110, innerHeight * .2)) + 'px'; joy.classList.add('idle'); }
+// Knöpfe im Bogen um den Schlag-Knopf, damit der rechte Daumen alles erreicht
+function layoutTouch() {
+  const k = clamp(Math.min(innerWidth, innerHeight) / 420, .8, 1.2), big = 78 * k;
+  document.querySelectorAll('#tbtns button').forEach(b => {
+    const a = +b.dataset.a, outer = b.classList.contains('sm'), sz = (b.classList.contains('big') ? 78 : outer ? 48 : 58) * k;
+    b.style.width = b.style.height = sz + 'px';
+    if (isNaN(a)) { b.style.right = b.style.bottom = '0px'; return; }
+    const rr = (outer ? 172 : 104) * k, ra = a * PI / 180;
+    b.style.right = (big / 2 + Math.cos(ra) * rr - sz / 2) + 'px'; b.style.bottom = (big / 2 + Math.sin(ra) * rr - sz / 2) + 'px';
+  });
+  if (!jt) joyHome();
+}
+addEventListener('resize', () => { if (touchMode) layoutTouch(); });
 // Controller
 let padPrev = [];
 function pollPad() {
@@ -1769,17 +2007,25 @@ function pollPad() {
   IN.cx = dz(p.axes[2] || 0); IN.cy = dz(p.axes[3] || 0);
   if (pr(5) || pr(7)) IN.atk = true;
   IN.block = B[4] || B[6] || false;
-  if (pr(0)) IN.jump = true; if (pr(2)) doUse(); if (pr(3)) IN.pot = true; if (pr(1)) whistle();
+  if (pr(0)) IN.jump = true; if (pr(2)) doUse(); if (pr(3)) IN.pot = true; if (pr(1)) horseBtn();
   if (pr(10)) IN.run = !IN.run;
   padPrev = B;
 }
 
 // ================= Hauptschleife =================
 let last = performance.now(), miniT = 0;
+let PRMAX = Math.min(window.devicePixelRatio || 1, 1.6), curPR = PRMAX, fAcc = 0, fN = 0;
+function setPR(v) { curPR = v; renderer.setPixelRatio(v); resize(); }
+function adapt(dt) {
+  if (mode === 'title') return; fAcc += dt; fN++;
+  if (fAcc < 2) return; const avg = fAcc / fN; fAcc = fN = 0;
+  if (avg > 1 / 42 && curPR > .6) setPR(Math.max(.6, +(curPR - .15).toFixed(2)));
+  else if (avg < 1 / 57 && curPR < PRMAX) setPR(Math.min(PRMAX, +(curPR + .1).toFixed(2)));
+}
 function loop(t) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (t - last) / 1000); last = t; TIME += dt;
-  pollPad();
+  pollPad(); adapt(dt);
   if (mode === 'title') {
     const a = TIME * .05; camera.position.set(-60 + Math.sin(a) * 70, groundAt(-60, 40) + 26, 40 + Math.cos(a) * 70); camera.lookAt(-60, groundAt(-60, 40) + 6, 40);
     PL.x = -60; PL.z = 40; updateNPCs(dt); updateHorse(dt);
