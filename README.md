@@ -31,3 +31,4 @@ Gebaut mit [three.js](https://threejs.org/).
 - **Endlos-Modus**: Wenn die Pyramide fertig ist, fragt das Spiel, ob du weiterspielen willst. Im Endlos-Modus werden alle weiteren Blöcke oben auf der Pyramide geopfert und bringen Gold. Alle 30+ Opfer beginnt eine neue Ära mit Schatztruhe. Neue Gebäude nur im Endlos-Modus (Tab „Ewig“): Obelisken, Tempel des Ra, Große Sphinx, Nil-Hafen, Palastgärten und Grabkammer
 - **Weniger Ruckeln beim Kaufen**: Lichter bleiben fest in der Szene, damit beim Bauen keine Shader neu übersetzt werden müssen
 - **Bessere Texturen**: Endlos-Gebäude aus Steinblöcken wie die Pyramide, Holzplanken am Hafen, Gras in den Gärten; auch Felsen, Kisten, Baumstämme, Boot, Fackeln und Mühlstein haben jetzt Texturen
+- **Sandboden mit Textur**: Körnung, Wellen im Sand und Kiesel, auch auf den Dünen und an den Teichen
