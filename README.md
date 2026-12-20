@@ -27,3 +27,7 @@ Gebaut mit [three.js](https://threejs.org/).
 - **Abhängigkeiten**: Steinfabrik braucht Holzfäller, Arbeiter brauchen die Bäckerei
 - **Werkstätten**: Schmiede, Ochsen-Mühle, Lehmziegel-Ofen, Kornspeicher und Seilerei (neuer Rohstoff Seile)
 - **Arbeiter mit Namen und Level** zum Antippen
+
+## Bonus: Bilder-Wörter
+
+`wortspiel.html` ist ein kleines Wörterspiel: Zu jedem Bild das richtige Wort finden – per Auswahl aus 4 Wörtern oder durch Legen der Buchstaben. Themen Tiere, Essen, Dinge, Natur, Fahrzeuge; Punkte, Serien-Bonus, Tipps, Vorlesen und Bestwert.

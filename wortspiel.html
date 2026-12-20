@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Bilder-Wörter</title>
+<meta name="claude:search" content="Ein Wörterspiel für Kinder und Deutschlernende: Zu einem großen Bild muss man das richtige deutsche Wort finden, entweder durch Auswahl aus vier Antworten oder durch Zusammensetzen der Buchstaben. Kategorien wie Tiere, Essen, Dinge, Natur und Fahrzeuge, Punkte, Serien-Bonus, Tipps, Vorlesen und Bestwert. Fröhliche blaue Spielkarte mit gelben Akzenten, ähnlich einem Bilderquiz oder Vokabel-Quiz.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2f7bf0,#0d1b3d);--card:light-dark(#ffffff,#17295a);--ink:light-dark(#14223f,#eef3ff);--mute:light-dark(#5a6a8c,#a9b7da);--acc:#ffd23f;--acc2:light-dark(#1d5fcf,#ffd23f);--ok:#25a55f;--bad:#e5484d;--tile:light-dark(#eef4ff,#22397a);--line:light-dark(#d5e2fb,#2c4690)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Fredoka,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:640px;margin:0 auto;padding:16px;min-height:100%;display:flex;flex-direction:column;gap:14px}
+h1{font-size:clamp(34px,8vw,50px);line-height:1.05;margin:8px 0 0;color:#fff;font-weight:700}
+.sub{color:#e6efff;margin:0}
+.card{background:var(--card);border-radius:24px;padding:18px;box-shadow:0 8px 0 rgba(0,0,0,.15)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;min-height:44px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.big{width:100%;padding:14px;border-radius:16px;background:var(--acc);color:#2a2100;font-weight:700;font-size:21px;box-shadow:0 5px 0 #c99a00}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #c99a00}
+.lbl{font-weight:600;color:var(--mute);margin:0 0 8px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chip{padding:8px 14px;border-radius:999px;background:var(--tile);border:2px solid transparent;font-weight:600}
+.chip[aria-pressed=true]{border-color:var(--acc2);background:var(--acc);color:#2a2100}
+.hero{display:flex;justify-content:center;gap:4px;font-size:clamp(44px,13vw,72px);line-height:1;margin:6px 0}
+.best{text-align:center;color:#fff;margin:0;font-weight:600}
+.bar{display:flex;gap:8px;align-items:center;color:#fff;font-weight:600}
+.bar .sp{flex:1}
+.pill{background:rgba(255,255,255,.18);border-radius:999px;padding:6px 12px;white-space:nowrap}
+.prog{height:10px;border-radius:5px;background:rgba(255,255,255,.25);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.pic{position:relative;display:grid;place-items:center;height:clamp(180px,38vh,300px);font-size:clamp(110px,26vh,190px);line-height:1;user-select:none}
+.pic.pop{animation:pop .35s}
+@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+.say{position:absolute;right:0;top:0;border-radius:50%;width:48px;height:48px;background:var(--tile);font-size:22px}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.opt{padding:14px 8px;border-radius:16px;background:var(--tile);font-weight:600;font-size:20px;border:3px solid var(--line);overflow-wrap:anywhere}
+.opt small{display:block;font-size:14px;color:var(--mute);font-weight:500}
+.opt.ok{background:var(--ok);border-color:var(--ok);color:#fff}.opt.ok small{color:#e8fff1}
+.opt.bad{background:var(--bad);border-color:var(--bad);color:#fff}.opt.bad small{color:#ffe9e9}
+.opt.gone{opacity:.25}
+.slots,.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.slots{margin-bottom:14px;min-height:52px}
+.s,.t{width:clamp(30px,9vw,46px);height:clamp(42px,12vw,52px);border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:clamp(20px,6vw,26px);padding:0}
+.s{background:var(--tile);border:3px dashed var(--line)}
+.s.f{border-style:solid;border-color:var(--acc2)}
+.s.h{border-color:var(--ok);color:var(--ok)}
+.t{background:var(--acc);color:#2a2100;box-shadow:0 4px 0 #c99a00}
+.t:disabled{visibility:hidden}
+.shake{animation:sh .4s}
+@keyframes sh{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+.msg{text-align:center;font-weight:700;font-size:22px;min-height:31px;margin:12px 0 0}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.row{display:flex;gap:10px;margin-top:12px}
+.row button{flex:1;border-radius:14px;padding:10px;font-weight:600;background:var(--tile)}
+.row .go{background:var(--acc);color:#2a2100;box-shadow:0 4px 0 #c99a00}
+.stars{text-align:center;font-size:52px;letter-spacing:6px;margin:0}
+.score{text-align:center;font-size:44px;font-weight:700;margin:0;color:var(--acc2)}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:14px 0}
+.res div{display:flex;gap:8px;align-items:center;background:var(--tile);border-radius:12px;padding:6px 10px;border-left:6px solid var(--ok)}
+.res div.x{border-left-color:var(--bad)}
+.res span:first-child{font-size:28px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<main id="app">
+<section id="start">
+  <h1>Bilder-Wörter</h1>
+  <p class="sub">Schau dir das Bild an und finde das richtige Wort.</p>
+  <div class="hero" aria-hidden="true">🐶🍎🚀🌈</div>
+  <div class="card">
+    <p class="lbl">Spielart</p>
+    <div class="chips" id="modes"></div>
+    <p class="lbl">Thema</p>
+    <div class="chips" id="cats"></div>
+    <button class="big" id="play">Los geht's!</button>
+  </div>
+  <p class="best" id="best"></p>
+</section>
+
+<section id="game" hidden>
+  <div class="bar"><span class="pill" id="rnd"></span><span class="sp"></span><span class="pill" id="streak"></span><span class="pill" id="pts"></span></div>
+  <div class="prog"><i id="pbar"></i></div>
+  <div class="card">
+    <div class="pic" id="pic"><span id="emo"></span><button class="say" id="say" aria-label="Wort vorlesen" title="Vorlesen">🔊</button></div>
+    <div id="choice" class="opts"></div>
+    <div id="letters" hidden><div class="slots" id="slots"></div><div class="tiles" id="tiles"></div></div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <div class="row">
+      <button id="hint">💡 Tipp (<span id="hn">3</span>)</button>
+      <button id="skip">Weiß nicht</button>
+      <button id="next" class="go" hidden>Weiter ➜</button>
+    </div>
+  </div>
+  <div class="row"><button id="quit" style="background:rgba(255,255,255,.18);color:#fff">Zurück zum Menü</button></div>
+</section>
+
+<section id="end" hidden>
+  <h1>Geschafft!</h1>
+  <div class="card">
+    <p class="stars" id="stars"></p>
+    <p class="score" id="final"></p>
+    <p class="lbl" style="text-align:center" id="endtxt"></p>
+    <div class="res" id="res"></div>
+    <button class="big" id="again">Nochmal spielen</button>
+    <div class="row"><button id="menu">Menü</button></div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const W={
+ tiere:[["🐶","Hund","der"],["🐱","Katze","die"],["🐭","Maus","die"],["🐰","Hase","der"],["🦊","Fuchs","der"],["🐻","Bär","der"],["🐸","Frosch","der"],["🐷","Schwein","das"],["🐮","Kuh","die"],["🐴","Pferd","das"],["🐑","Schaf","das"],["🐔","Huhn","das"],["🐧","Pinguin","der"],["🐟","Fisch","der"],["🐢","Schildkröte","die"],["🐍","Schlange","die"],["🦁","Löwe","der"],["🐘","Elefant","der"],["🦒","Giraffe","die"],["🐝","Biene","die"],["🦋","Schmetterling","der"],["🐌","Schnecke","die"],["🦉","Eule","die"],["🐳","Wal","der"],["🦆","Ente","die"],["🐒","Affe","der"],["🐞","Marienkäfer","der"],["🦔","Igel","der"]],
+ essen:[["🍎","Apfel","der"],["🍌","Banane","die"],["🍓","Erdbeere","die"],["🍇","Traube","die"],["🍋","Zitrone","die"],["🍒","Kirsche","die"],["🥕","Karotte","die"],["🍅","Tomate","die"],["🥔","Kartoffel","die"],["🧀","Käse","der"],["🍞","Brot","das"],["🥚","Ei","das"],["🍕","Pizza","die"],["🍦","Eis","das"],["🎂","Kuchen","der"],["🍪","Keks","der"],["🥛","Milch","die"],["🍉","Melone","die"],["🍐","Birne","die"],["🌽","Mais","der"],["🥨","Brezel","die"],["🍯","Honig","der"]],
+ dinge:[["🏠","Haus","das"],["🔑","Schlüssel","der"],["⌚","Uhr","die"],["📕","Buch","das"],["✏️","Stift","der"],["✂️","Schere","die"],["☂️","Schirm","der"],["👓","Brille","die"],["🎈","Luftballon","der"],["⚽","Ball","der"],["🎁","Geschenk","das"],["🕯️","Kerze","die"],["🛏️","Bett","das"],["🪑","Stuhl","der"],["📱","Handy","das"],["🎸","Gitarre","die"],["🥁","Trommel","die"],["👑","Krone","die"],["🧦","Socke","die"],["👟","Schuh","der"],["🎩","Hut","der"],["🔔","Glocke","die"],["🧸","Teddy","der"],["🪁","Drachen","der"]],
+ natur:[["☀️","Sonne","die"],["🌙","Mond","der"],["⭐","Stern","der"],["☁️","Wolke","die"],["🌈","Regenbogen","der"],["❄️","Schneeflocke","die"],["⚡","Blitz","der"],["🌳","Baum","der"],["🌷","Blume","die"],["🍄","Pilz","der"],["🌵","Kaktus","der"],["🍁","Blatt","das"],["🔥","Feuer","das"],["🌊","Welle","die"],["⛰️","Berg","der"],["🌍","Erde","die"],["⛄","Schneemann","der"],["🌴","Palme","die"]],
+ fahrzeuge:[["🚗","Auto","das"],["🚌","Bus","der"],["🚲","Fahrrad","das"],["✈️","Flugzeug","das"],["🚆","Zug","der"],["🚢","Schiff","das"],["🚀","Rakete","die"],["🚁","Hubschrauber","der"],["🚜","Traktor","der"],["🛴","Roller","der"],["⛵","Segelboot","das"],["🚑","Krankenwagen","der"],["🏍️","Motorrad","das"],["🚒","Feuerwehrauto","das"],["🛸","Ufo","das"]]
+};
+const CATS=[["alle","🎲 Alle"],["tiere","🐶 Tiere"],["essen","🍎 Essen"],["dinge","🎁 Dinge"],["natur","🌈 Natur"],["fahrzeuge","🚗 Fahrzeuge"]];
+const MODES=[["wahl","🔤 Wort auswählen"],["buch","🧩 Buchstaben legen"]];
+const ROUNDS=10,$=i=>document.getElementById(i);
+const pool=c=>c==="alle"?Object.values(W).flat():W[c];
+const shuf=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+let S={screen:"start",mode:"wahl",cat:"alle"};
+let best={};try{best=JSON.parse(localStorage.getItem("bw-best")||"{}")}catch(e){}
+
+/* Klang */
+let ac;
+const beep=(f,d=.12,type="sine",t0=0)=>{try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+t0;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}};
+const sOk=()=>{beep(660);beep(880,.18,"sine",.1)},sBad=()=>beep(180,.25,"square"),sTap=()=>beep(520,.05,"triangle");
+const speak=w=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(w);u.lang="de-DE";u.rate=.85;speechSynthesis.speak(u)}catch(e){}};
+
+/* Menü */
+function chips(el,list,key){$(el).innerHTML=list.map(([k,t])=>`<button class="chip" data-k="${k}" aria-pressed="${S[key]===k}">${t}</button>`).join("");}
+function menu(){
+ chips("modes",MODES,"mode");chips("cats",CATS,"cat");
+ const b=best[S.mode+"-"+S.cat];
+ $("best").textContent=b?`🏆 Bestwert hier: ${b} Punkte`:"Sammle Punkte und knacke deinen Bestwert!";
+}
+$("modes").onclick=e=>{const k=e.target.closest(".chip")?.dataset.k;if(k){S.mode=k;sTap();save();menu()}};
+$("cats").onclick=e=>{const k=e.target.closest(".chip")?.dataset.k;if(k){S.cat=k;sTap();save();menu()}};
+
+function newGame(){
+ const q=shuf(pool(S.cat)).slice(0,ROUNDS);
+ Object.assign(S,{screen:"game",q,i:0,pts:0,streak:0,hints:3,res:[]});
+ newRound();
+}
+function newRound(){
+ const [e,w]=S.q[S.i],all=pool(S.cat).filter(x=>x[1]!==w);
+ Object.assign(S,{done:false,used:false,miss:0,gone:[],picked:null});
+ if(S.mode==="wahl")S.opts=shuf([S.q[S.i],...shuf(all).slice(0,3)]).map(x=>x[1]);
+ else{S.tiles=shuf([...w.toUpperCase()].map((c,k)=>({c,k})));S.place=[];S.fixed=0;}
+ show(true);
+}
+const cur=()=>S.q[S.i];
+const full=x=>x[2]+" "+x[1];
+
+function show(anim){
+ for(const s of["start","game","end"])$(s).hidden=S.screen!==s;
+ if(S.screen==="start")return menu();
+ if(S.screen==="end")return endScreen();
+ const [e,w]=cur();
+ $("rnd").textContent=`Bild ${S.i+1} von ${S.q.length}`;
+ $("pts").textContent=`⭐ ${S.pts}`;
+ $("streak").textContent=`🔥 ${S.streak}`;$("streak").hidden=S.streak<2;
+ $("pbar").style.width=(S.i/S.q.length*100)+"%";
+ $("emo").textContent=e;
+ if(anim){$("pic").classList.remove("pop");void $("pic").offsetWidth;$("pic").classList.add("pop");}
+ $("hn").textContent=S.hints;
+ $("hint").disabled=S.done||!S.hints;$("hint").style.opacity=S.done||!S.hints?.4:1;
+ $("skip").hidden=S.done;$("next").hidden=!S.done;
+ $("choice").hidden=S.mode!=="wahl";$("letters").hidden=S.mode!=="buch";
+ if(S.mode==="wahl"){
+  const art=Object.fromEntries(pool("alle").map(x=>[x[1],x[2]]));
+  $("choice").innerHTML=S.opts.map(o=>{
+   let c="opt";
+   if(S.done&&o===w)c+=" ok";else if(o===S.picked)c+=" bad";else if(S.gone.includes(o))c+=" gone";
+   return `<button class="${c}" data-w="${o}" ${S.done||S.gone.includes(o)?"disabled":""}><small>${art[o]}</small>${o}</button>`}).join("");
+ }else{
+  const W2=w.toUpperCase();
+  $("slots").innerHTML=[...W2].map((_,k)=>{const p=S.place[k];return `<button class="s${p?" f":""}${k<S.fixed?" h":""}" data-k="${k}" ${S.done||k<S.fixed?"disabled":""} aria-label="Feld ${k+1}">${p?p.c:""}</button>`}).join("");
+  const usedK=new Set(S.place.filter(Boolean).map(p=>p.k));
+  $("tiles").innerHTML=S.tiles.map(t=>`<button class="t" data-k="${t.k}" ${usedK.has(t.k)||S.done?"disabled":""}>${t.c}</button>`).join("");
+ }
+}
+
+function finish(right){
+ S.done=true;const x=cur();
+ let gain=0;
+ if(right){S.streak++;gain=(S.used?50:100)-S.miss*25;gain=Math.max(gain,20)+Math.min(S.streak-1,5)*10;S.pts+=gain;sOk();}
+ else{S.streak=0;sBad();}
+ S.res.push([x[0],x[1],right]);
+ const m=$("msg");m.className="msg "+(right?"ok":"bad");
+ m.textContent=right?`${["Super!","Toll!","Richtig!","Klasse!","Prima!"][Math.random()*5|0]} ${full(x)}  +${gain}`:`Das ist ${full(x)}.`;
+ speak(full(x));save();show();
+}
+
+$("choice").onclick=e=>{
+ const b=e.target.closest(".opt");if(!b||S.done)return;
+ const w=b.dataset.w;
+ if(w===cur()[1])finish(true);else{S.picked=w;finish(false);}
+};
+$("slots").onclick=e=>{
+ const b=e.target.closest(".s");if(!b||S.done)return;const k=+b.dataset.k;
+ if(S.place[k]&&k>=S.fixed){S.place[k]=null;sTap();save();show();}
+};
+$("tiles").onclick=e=>{
+ const b=e.target.closest(".t");if(!b||S.done)return;
+ const W2=cur()[1].toUpperCase(),k=+b.dataset.k,t=S.tiles.find(t=>t.k===k);
+ let slot=-1;for(let n=0;n<W2.length;n++)if(!S.place[n]){slot=n;break}
+ if(slot<0)return;
+ S.place[slot]=t;sTap();
+ if(S.place.filter(Boolean).length===W2.length){
+  if(S.place.map(p=>p.c).join("")===W2)return finish(true);
+  S.miss++;sBad();$("msg").className="msg bad";$("msg").textContent="Noch nicht ganz – probier's nochmal!";
+  show();$("slots").classList.remove("shake");void $("slots").offsetWidth;$("slots").classList.add("shake");save();return;
+ }
+ $("msg").textContent="";save();show();
+};
+$("hint").onclick=()=>{
+ if(S.done||!S.hints)return;
+ if(S.mode==="wahl"){
+  const wrong=S.opts.filter(o=>o!==cur()[1]&&!S.gone.includes(o));
+  if(wrong.length<=1)return;
+  S.gone.push(...shuf(wrong).slice(0,2));
+ }else{
+  const W2=cur()[1].toUpperCase();
+  // falsch gelegte Buchstaben zurücknehmen, dann nächsten richtigen fest einsetzen
+  for(let n=S.fixed;n<W2.length;n++)if(S.place[n]&&S.place[n].c!==W2[n])S.place[n]=null;
+  let n=S.fixed;while(n<W2.length&&S.place[n])n++;
+  if(n>=W2.length){n=S.fixed}
+  const usedK=new Set(S.place.filter(Boolean).map(p=>p.k));
+  const t=S.tiles.find(t=>t.c===W2[n]&&!usedK.has(t.k));
+  if(t){S.place[n]=t}
+  // alles bis zur ersten Lücke ist jetzt richtig → als fest markieren
+  let f=0;while(f<W2.length&&S.place[f]&&S.place[f].c===W2[f])f++;S.fixed=f;
+  if(S.place.filter(Boolean).length===W2.length&&S.place.map(p=>p.c).join("")===W2){S.hints--;S.used=true;return finish(true)}
+ }
+ S.hints--;S.used=true;beep(740,.1,"triangle");$("msg").textContent="";save();show();
+};
+$("skip").onclick=()=>{if(!S.done)finish(false)};
+$("next").onclick=()=>{
+ $("msg").textContent="";$("msg").className="msg";
+ if(++S.i>=S.q.length){S.screen="end";const key=S.mode+"-"+S.cat;S.newBest=S.pts>(best[key]||0);if(S.newBest){best[key]=S.pts;try{localStorage.setItem("bw-best",JSON.stringify(best))}catch(e){}}save();show();}
+ else newRound();
+};
+$("say").onclick=()=>{const x=cur();S.done?speak(full(x)):speak("Was ist das?")};
+$("quit").onclick=()=>{S.screen="start";save();show()};
+$("play").onclick=()=>{sTap();newGame()};
+$("again").onclick=()=>{sTap();newGame()};
+$("menu").onclick=()=>{S.screen="start";save();show()};
+
+function endScreen(){
+ const r=S.res.filter(x=>x[2]).length;
+ $("stars").textContent="⭐".repeat(r>=9?3:r>=6?2:r>=3?1:0)||"💪";
+ $("final").textContent=S.pts+" Punkte";
+ $("endtxt").textContent=`${r} von ${S.res.length} Wörtern richtig`+(S.newBest?" – neuer Bestwert! 🏆":"");
+ $("res").innerHTML=S.res.map(([e,w,ok])=>`<div class="${ok?"":"x"}"><span>${e}</span><span>${w}</span></div>`).join("");
+ if(S.newBest){sOk();beep(1046,.3,"sine",.25)}
+}
+
+document.addEventListener("keydown",e=>{
+ if(S.screen!=="game")return;
+ if(e.key==="Enter"&&S.done){$("next").click();return}
+ if(S.mode==="wahl"&&/^[1-4]$/.test(e.key)){$("choice").children[e.key-1]?.click();return}
+ if(S.mode==="buch"&&!S.done){
+  if(e.key==="Backspace"){for(let n=S.place.length-1;n>=S.fixed;n--)if(S.place[n]){S.place[n]=null;break}save();show();return}
+  const c=e.key.toUpperCase();if(c.length!==1)return;
+  const usedK=new Set(S.place.filter(Boolean).map(p=>p.k));
+  const t=S.tiles.find(t=>t.c===c&&!usedK.has(t.k));
+  if(t)[...$("tiles").children].find(b=>+b.dataset.k===t.k)?.click();
+ }
+});
+
+function save(){window.claude?.hot?.snapshot?.(()=>S)}
+function start(d){if(d&&d.screen&&(d.screen==="start"||d.q))S=Object.assign(S,d);show(true)}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body></html>
