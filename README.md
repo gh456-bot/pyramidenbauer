@@ -27,3 +27,4 @@ Gebaut mit [three.js](https://threejs.org/).
 - **Abhängigkeiten**: Steinfabrik braucht Holzfäller, Arbeiter brauchen die Bäckerei
 - **Werkstätten**: Schmiede, Ochsen-Mühle, Lehmziegel-Ofen, Kornspeicher und Seilerei (neuer Rohstoff Seile)
 - **Arbeiter mit Namen und Level** zum Antippen
+- **Imhotep, dein Berater** (👁️ oben): warnt bei Streik, Holz- und Brotmangel, vollem Lager und Hitze, erinnert an Hebel, Pharao, Truhen und Belohnungen und empfiehlt den nächsten Kauf, mit Knopf zum direkten Ausführen. Meldet sich auch von selbst (abschaltbar in den Einstellungen)
