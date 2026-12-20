@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Die Krone von Eschenfels</title>
+<meta name="claude:search" content="Ein 3D-Open-World-Ritterspiel in der dritten Person: Als Knappe reitest und kämpfst du dich durch eine mittelalterliche Landschaft mit Burgen, einem Dorf, Wäldern, einem See und Bergen, erfüllst Hauptmissionen und Nebenaufträge und plünderst Truhen in drei Höhlen. Schwertkampf mit Block, Pferd, Händler, Tag und Nacht, Karte, Minimap und Kompass. Mittelalter-Rollenspiel und Action-Adventure im Low-Poly-Stil.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--pan:rgba(24,20,16,.92);--ink:#f3e9d2;--mute:#b9ab8c;--gold:#e6b54a;--red:#c8372d;--blue:#3b6fc4;--line:rgba(230,181,74,.45);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#0d1630;color:var(--ink);font:16px/1.4 "Alegreya Sans",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;font-weight:800;margin:0}
+button{font:inherit;color:var(--ink);background:#3a2c1c;border:1px solid var(--line);border-radius:8px;padding:10px 16px;min-height:44px;cursor:pointer}
+button:hover,button.sel{background:#5a4326;border-color:var(--gold)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button.gold{background:var(--gold);color:#241a0c;font-weight:700;border-color:#f6d589}
+button[disabled]{opacity:.45;cursor:default}
+.hide{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#bars{position:absolute;left:14px;top:14px;width:min(260px,42vw)}
+.bar{height:16px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:9px;overflow:hidden;position:relative;margin-bottom:6px}
+.bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#e0574a,#9e2219);width:100%;transition:width .15s}
+.bar.st{height:9px}.bar.st i{background:linear-gradient(#f2d36b,#b8901f)}
+.bar span{position:absolute;inset:0;text-align:center;font-size:12px;line-height:15px;font-weight:700;text-shadow:0 1px 2px #000}
+#lvl{font-size:13px;color:var(--mute);text-shadow:0 1px 2px #000}
+#lvl b{color:var(--gold)}
+#xpbar{height:4px;background:rgba(0,0,0,.5);border-radius:2px;margin-top:3px}#xpbar i{display:block;height:100%;background:#8fc8ff;border-radius:2px}
+#compass{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:min(420px,46vw);height:30px;background:linear-gradient(90deg,transparent,rgba(0,0,0,.55) 15%,rgba(0,0,0,.55) 85%,transparent);overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#compass div{position:absolute;top:0;height:30px;line-height:30px;transform:translateX(-50%);font-family:Cinzel,serif;font-size:14px;white-space:nowrap;text-shadow:0 1px 2px #000}
+#compass .q{color:var(--gold);font-size:13px;font-family:"Alegreya Sans",sans-serif;font-weight:700}
+#compass .q2{color:#cfd8e6}
+#compass .tick{color:var(--mute);font-size:11px}
+#mini{position:absolute;right:14px;top:14px;width:min(170px,28vw);height:auto;aspect-ratio:1;border-radius:50%;border:2px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.6)}
+#quests{position:absolute;left:14px;top:110px;width:min(290px,48vw);font-size:14px;text-shadow:0 1px 3px #000}
+#quests div{margin-bottom:8px;padding-left:10px;border-left:3px solid var(--gold)}
+#quests div.side{border-color:#9fb0c8}
+#quests b{display:block;font-family:Cinzel,serif;font-size:14px;color:var(--gold)}
+#quests div.side b{color:#cfd8e6}
+#boss{position:absolute;left:50%;top:56px;transform:translateX(-50%);width:min(440px,70vw);text-align:center;text-shadow:0 1px 3px #000}
+#boss b{font-family:Cinzel,serif;font-size:15px;color:#f0c9a0}
+#boss .bar{height:12px;margin-top:3px}
+#prompt{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:8px 16px;font-size:16px;white-space:nowrap}
+#prompt kbd{display:inline-block;background:var(--gold);color:#241a0c;border-radius:5px;padding:0 7px;margin-right:8px;font-weight:700;font-family:inherit}
+#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:min(520px,90vw)}
+#toast div{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:8px 16px;text-align:center;animation:tin .3s}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+#loc{position:absolute;left:50%;top:15%;transform:translateX(-50%);font-family:Cinzel,serif;font-size:clamp(26px,5vw,44px);color:#f6e4b8;text-shadow:0 2px 10px #000;opacity:0;transition:opacity 1s;white-space:nowrap;text-align:center}
+#loc small{display:block;font-size:.4em;color:var(--mute);letter-spacing:.05em}
+#stats{position:absolute;right:14px;bottom:14px;text-align:right;font-size:15px;text-shadow:0 1px 3px #000;line-height:1.5}
+#stats b{color:var(--gold)}
+#topbtn{position:absolute;right:calc(min(170px,28vw) + 26px);top:14px;display:flex;gap:6px;pointer-events:auto}
+#topbtn button{padding:4px 10px;min-height:36px;font-size:13px;background:rgba(30,24,16,.8)}
+#floats{position:absolute;inset:0;overflow:hidden}
+.ft{position:absolute;font-weight:700;font-size:18px;text-shadow:0 1px 3px #000,0 0 2px #000;transform:translate(-50%,-50%);white-space:nowrap}
+.ft.crit{color:#ffd24a;font-size:24px}.ft.me{color:#ff6a5a}.ft.gold{color:#ffd24a;font-size:15px}.ft.blk{color:#9fd0ff;font-size:15px}
+.eb{position:absolute;width:56px;height:6px;background:rgba(0,0,0,.6);border-radius:3px;transform:translate(-50%,-50%);overflow:hidden}
+.eb i{display:block;height:100%;background:#d8433a}
+#hurt{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px rgba(170,0,0,.75);opacity:0;transition:opacity .4s}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s}
+.panel{position:fixed;left:50%;transform:translateX(-50%);background:var(--pan);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.6);padding:18px 20px}
+#dlg{bottom:max(18px,env(safe-area-inset-bottom));width:min(680px,94vw)}
+#dlg h3{color:var(--gold);font-size:18px;margin-bottom:6px}
+#dlg p{margin:0 0 12px;font-size:17px;line-height:1.5}
+#dlg .ch{display:flex;flex-direction:column;gap:6px}
+#dlg .ch button{text-align:left}
+#inv,#menu{top:50%;transform:translate(-50%,-50%);width:min(720px,94vw);max-height:88vh;overflow:auto}
+#inv h2,#menu h2{color:var(--gold);font-size:24px;margin-bottom:10px}
+#inv h3{font-size:15px;color:var(--mute);margin:14px 0 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:8px}
+.item{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item.on{border-color:var(--gold);background:rgba(230,181,74,.12)}
+.item button{padding:4px 10px;min-height:34px;font-size:14px}
+.item small{color:var(--mute);display:block}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#map{inset:0;transform:none;left:0;border-radius:0;padding:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,8,6,.94)}
+#mapC{max-width:100%;max-height:calc(100% - 60px);aspect-ratio:1;border:2px solid var(--line);border-radius:6px}
+#start{position:fixed;inset:0;display:flex;align-items:center;padding:max(20px,env(safe-area-inset-top)) 5vw;background:linear-gradient(90deg,rgba(8,6,4,.92) 0,rgba(8,6,4,.75) 45%,rgba(8,6,4,0) 80%)}
+#start .box{max-width:520px}
+#start h1{font-size:clamp(34px,6vw,58px);line-height:1.05;color:#f6e4b8;text-shadow:0 3px 14px #000}
+#start .sub{font-family:Cinzel,serif;color:var(--gold);margin:8px 0 18px;font-size:16px}
+#start p{color:#e5d8bb;font-size:17px;line-height:1.55;margin:0 0 18px}
+#start .keys{font-size:14px;color:var(--mute);line-height:1.7;margin-top:18px}
+#start .keys b{color:var(--ink)}
+#loading{color:var(--mute);margin-bottom:14px}
+#dead,#ending{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(40,0,0,.6);text-align:center;padding:20px}
+#ending{background:rgba(10,8,4,.82)}
+#dead h1,#ending h1{font-size:clamp(32px,6vw,52px);color:#f6e4b8;text-shadow:0 2px 10px #000}
+#ending p{max-width:560px;font-size:18px;line-height:1.55}
+#touch{position:fixed;inset:0;pointer-events:none}
+#joy{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.2);display:none;transform:translate(-50%,-50%)}
+#joy i{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.45);transform:translate(-50%,-50%)}
+#tbtns{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(70px,calc(env(safe-area-inset-bottom) + 60px));display:grid;grid-template-columns:repeat(3,64px);gap:8px;pointer-events:auto}
+#tbtns button{width:64px;height:64px;border-radius:50%;padding:0;font-size:13px;background:rgba(30,24,16,.7);touch-action:none}
+#tbtns button.big{background:rgba(150,40,30,.75)}
+#tbtns button.act{background:rgba(230,181,74,.85);color:#241a0c;font-weight:700}
+.pressed{filter:brightness(1.5)}
+@media(max-width:700px){#quests{top:96px;font-size:13px}#quests b{font-size:12px}#stats{font-size:13px;bottom:auto;top:calc(min(170px,28vw) + 22px)}#topbtn{top:auto;bottom:14px;left:14px;right:auto}#prompt{bottom:45%}}
+@media(max-height:520px){
+#bars{width:min(220px,30vw);left:12px;top:10px}.bar{height:13px;margin-bottom:4px}.bar span{font-size:11px;line-height:12px}#lvl{font-size:12px}
+#compass{width:30vw;top:8px;height:26px}#compass div{height:26px;line-height:26px;font-size:12px}
+#mini{width:104px;right:10px;top:8px}
+#topbtn{top:118px;right:10px;flex-direction:column;align-items:flex-end}#topbtn button{min-height:30px;padding:2px 10px;font-size:12px}
+#quests{top:78px;width:32vw;font-size:12px}#quests b{font-size:12px}#quests div{margin-bottom:5px}
+#stats{left:12px;right:auto;bottom:8px;top:auto;text-align:left;font-size:12px;line-height:1.35}
+#tbtns{grid-template-columns:repeat(3,54px);gap:6px;bottom:max(8px,env(safe-area-inset-bottom));right:max(124px,calc(env(safe-area-inset-right) + 118px))}
+#tbtns button{width:54px;height:54px;font-size:11px;min-height:0}
+#loc{top:12%;font-size:28px}#prompt{bottom:auto;top:58%;font-size:14px}
+#dlg{padding:12px 14px}#dlg p{font-size:15px;margin-bottom:8px}#dlg .ch button{min-height:38px;padding:6px 12px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hide">
+  <div id="bars">
+    <div class="bar"><i id="hpB"></i><span id="hpT"></span></div>
+    <div class="bar st"><i id="stB"></i></div>
+    <div id="lvl"></div>
+    <div id="xpbar"><i id="xpB"></i></div>
+  </div>
+  <div id="compass"></div>
+  <canvas id="mini" width="200" height="200"></canvas>
+  <div id="topbtn"><button id="bMap">Karte</button><button id="bInv">Inventar</button><button id="bMenu">Menü</button></div>
+  <div id="quests"></div>
+  <div id="boss" class="hide"><b id="bossN"></b><div class="bar"><i id="bossB"></i></div></div>
+  <div id="floats"></div>
+  <div id="prompt" class="hide"></div>
+  <div id="toast"></div>
+  <div id="loc"></div>
+  <div id="stats"></div>
+</div>
+<div id="hurt"></div>
+
+<div id="touch" class="hide">
+  <div id="joy"><i></i></div>
+  <div id="tbtns">
+    <button data-b="pot">Trank</button><button data-b="jump">Sprung</button><button data-b="use" class="act">Aktion</button>
+    <button data-b="run">Rennen</button><button data-b="block">Block</button><button data-b="atk" class="big">Schlag</button>
+  </div>
+</div>
+
+<div id="dlg" class="panel hide"><h3 id="dlgN"></h3><p id="dlgT"></p><div class="ch" id="dlgC"></div></div>
+<div id="inv" class="panel hide"></div>
+<div id="menu" class="panel hide"></div>
+<div id="map" class="panel hide"><canvas id="mapC" width="900" height="900"></canvas><div class="row"><button id="mapX">Schließen (M)</button></div></div>
+
+<div id="start">
+  <div class="box">
+    <h1>Die Krone von Eschenfels</h1>
+    <div class="sub">Ein Ritterabenteuer</div>
+    <p>Im Jahr 1247 raubt der Raubritter Baron von Rabenstein in einer Sturmnacht die Krone von Eschenfels. Ohne sie droht dem Land der Krieg. Du bist Knappe am Hof von Lord Konrad – und deine Stunde ist gekommen.</p>
+    <div id="loading">Die Welt wird erschaffen …</div>
+    <div class="row" id="startBtns"></div>
+    <div class="keys"><b>WASD</b> laufen · <b>Maus</b> umsehen · <b>Linksklick</b> Schlag · <b>Rechtsklick</b> Block · <b>Shift</b> rennen · <b>Leertaste</b> springen · <b>E</b> sprechen, öffnen, aufsitzen · <b>Q</b> Heiltrank · <b>H</b> Pferd rufen · <b>M</b> Karte · <b>I</b> Inventar · <b>Esc</b> Menü. Controller und Touch werden unterstützt.</div>
+  </div>
+</div>
+<div id="dead" class="hide"><h1>Du bist gefallen</h1><p>Die Wachen tragen dich zurück nach Eschenfels. Ein Teil deines Goldes ist verloren.</p><button class="gold" id="revive">Wieder aufstehen</button></div>
+<div id="ending" class="hide"><h1>Die Krone ist zurück</h1><p id="endT"></p><button class="gold" id="endB">Weiter erkunden</button></div>
+<div id="fade"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="spiel.js"></script>
+</body></html>
