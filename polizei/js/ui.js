@@ -175,7 +175,7 @@
     else if (S.wave === 0 && !S.waveActive) { nb.textContent = 'Einsatz beginnen'; nb.disabled = false; nb.classList.remove('run'); }
     else if (S.waveActive && S.spawnQ.length) { nb.textContent = 'Welle läuft …'; nb.disabled = true; nb.classList.add('run'); }
     else if (S.wave >= S.waves.length) { nb.textContent = 'Letzte Welle'; nb.disabled = true; nb.classList.add('run'); }
-    else { nb.textContent = S.waveActive ? 'Nächste Welle (+Bonus)' : 'Nächste Welle' + (S.countdown > 0 ? ' · ' + Math.ceil(S.countdown) + ' s' : ''); nb.disabled = false; nb.classList.remove('run'); }
+    else { nb.textContent = S.waveActive ? 'Nächste Welle schon starten' : 'Nächste Welle' + (S.countdown > 0 ? ' · ' + Math.ceil(S.countdown) + ' s' : ''); nb.disabled = false; nb.classList.remove('run'); }
     $('bSpeed').textContent = S.speed + '×';
     // Vorschau der nächsten Welle
     const nw = S.waves[S.wave];
@@ -230,7 +230,7 @@
     P.innerHTML = `<h3>${esc(d.name)}</h3><div class="lv">Stufe ${t.lvl} von 4</div>${rows}
       <div class="modes">${MODES.map(([m, l]) => `<button data-m="${m}" class="${t.mode === m ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div class="bt"><button class="up" id="selUp" ${t.lvl >= 4 || S.money < c ? 'disabled' : ''}>${t.lvl >= 4 ? 'Voll ausgebildet' : 'Ausbilden · ' + c + ' €'}</button>
-      <button id="selSell">Abziehen +${fmt(t.spent * .65)} €</button><button id="selClose">Schließen</button></div>`;
+      <button id="selSell">Abziehen +${fmt(t.spent / 2)} €</button><button id="selClose">Schließen</button></div>`;
     P.classList.remove('hidden');
     P.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { t.mode = b.dataset.m; SFX.click(); renderSel(); });
     $('selUp').onclick = () => GAME.upgrade(t);
@@ -274,13 +274,12 @@
     const p = prog(), L = st.level;
     let reward;
     if (win) {
-      const first = p.stars[L] === 0;
-      reward = Math.round((150 + L * 90 + stars * 60) * (first ? 1 : .55));
+      reward = 200 + 100 * stars;
       p.stars[L] = Math.max(p.stars[L], stars);
       p.unlocked = Math.max(p.unlocked, Math.min(LEVELS.length - 1, L + 1));
       if (L === LEVELS.length - 1) p.unlocked = LEVELS.length - 1;
       p.stats.wins++;
-    } else { reward = 12 * st.wave + 20; p.stats.losses++; }
+    } else { reward = 20 * st.wave; p.stats.losses++; }
     p.budget += reward; p.stats.arrests += st.arrests; p.stats.leaks += st.leaks; p.stats.earned += reward;
     slot().run = null; persist();
     $('rTitle').textContent = win ? 'Einsatz erfolgreich!' : 'Einsatz gescheitert';

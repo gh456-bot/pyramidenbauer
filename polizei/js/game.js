@@ -445,14 +445,15 @@ window.GAME = (function () {
       splash: (d.splash || 0) * (1 + .1 * l), slow: d.slow ? Math.min(.8, d.slow + .05 * l) : 0, stun: (d.stun || 0) * (1 + .15 * l)
     };
   }
-  function upCost(t) { return Math.round(U[t.type].cost * (.65 + .3 * (t.lvl - 1)) * (1 - .08 * gear('train')) / 5) * 5; }
+  // Ausbilden kostet immer den halben Preis der Einheit
+  function upCost(t) { return U[t.type].cost / 2; }
 
   // ---------- Gegner ----------
   function spawnEnemy(type, hpM, rewM, pathIdx) {
     const def = E[type];
     const h = bake(MODELS.hooligan(type, LV.club));
     const p = PATHS[pathIdx];
-    const e = { type, def, h, hp: def.hp * hpM, maxHp: def.hp * hpM, speed: def.speed * (.9 + Math.random() * .2), path: p, pi: pathIdx, d: 0, lat: (Math.random() - .5) * 2.2, slowT: 0, slowV: 0, stunT: 0, state: 'walk', reward: Math.round(def.reward * rewM * (1 + .1 * gear('zug'))), throwCD: 3 + Math.random() * 3, pos: new V3(), yaw: 0, arrT: 0, act: 0, boost: 0 };
+    const e = { type, def, h, hp: def.hp * hpM, maxHp: def.hp * hpM, speed: def.speed * (.9 + Math.random() * .2), path: p, pi: pathIdx, d: 0, lat: (Math.random() - .5) * 2.2, slowT: 0, slowV: 0, stunT: 0, state: 'walk', reward: def.reward, throwCD: 3 + Math.random() * 3, pos: new V3(), yaw: 0, arrT: 0, act: 0, boost: 0 };
     e.bar = makeBar(def.boss ? 1.6 : .9); if (def.boss) e.bar.userData.f.material = barBoss;
     e.h.root.add(e.bar); e.bar.position.y = (def.boss ? 2.35 : 2.15); e.bar.scale.setScalar(1 / (e.h.root.scale.x));
     const q = pathPos(p, 0, {});
@@ -797,7 +798,6 @@ window.GAME = (function () {
   function startWave() {
     if (S.over || S.wave >= S.waves.length) return;
     if (S.waveActive && S.spawnQ.length) return;
-    if (S.waveActive && !S.demo) { const b = 20 + S.wave * 4; S.money += b; floatText(tmp3.set(cam.tx, 3, cam.tz), 'Früh-Bonus +' + b + ' €', 'g'); }
     const w = S.waves[S.wave];
     let tq = 0, k = 0; const q = [];
     w.groups.forEach(g => { const t0 = g.delay || 0; for (let i = 0; i < g.count; i++) q.push({ t: t0 + i * g.gap, type: g.type, p: (k++) % PATHS.length }); });
@@ -913,7 +913,7 @@ window.GAME = (function () {
   }
   function sell(t) {
     if (!t) return;
-    const v = Math.round(t.spent * .65);
+    const v = Math.round(t.spent / 2);
     S.money += v; removeTower(t); select(null);
     floatText(tmp3.set(t.x, 2, t.z), '+' + v + ' €', 'g'); SFX.coin(); hooks.hud();
   }
@@ -996,7 +996,7 @@ window.GAME = (function () {
     buildLevel(idx);
     S.demo = false; S.mode = 'play'; S.over = false; S.paused = false; S.speed = 1;
     S.waves = DATA.waves(idx); S.wave = 0; S.waveActive = false; S.spawnQ = []; S.countdown = -1;
-    S.money = DATA.LEVELS[idx].money + 60 * gear('etat');
+    S.money = DATA.LEVELS[idx].money + 100 * gear('etat');
     S.maxLives = S.lives = DATA.LEVELS[idx].lives + 3 * gear('ord');
     S.stats = { arrests: 0, leaks: 0, earned: 0, spent: 0, dmg: 0 };
     if (run) {
