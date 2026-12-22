@@ -27,128 +27,248 @@ window.MODELS = (function () {
   const HAIR = ['#1b1510', '#3a2716', '#5a3b1f', '#8b6a3c', '#c9a36a', '#2a2a2a', '#6b6b6b'];
 
   // ---------- Mensch ----------
+  // Anatomische Körperformen per Drehprofil (Lathe): [Radius, Höhe]
+  function lathe(key, pts, zs = 1, seg = 20, caps = false) {
+    return geo('L' + key + zs + caps, () => {
+      let a = pts.slice().sort((p, q) => p[1] - q[1]);
+      if (caps) {
+        // runde Enden (Gelenke) statt flacher Deckel: keine Lücken, kein Flimmern
+        const [r0, y0] = a[0], [r1, y1] = a[a.length - 1], lo = [], hi = [];
+        for (const t of [.95, .8, .6, .35]) { lo.push([r0 * Math.sin(t * PI / 2), y0 - r0 * .85 * Math.cos(t * PI / 2)]); hi.push([r1 * Math.sin(t * PI / 2), y1 + r1 * .85 * Math.cos(t * PI / 2)]); }
+        a = [...lo.reverse(), ...a, ...hi];
+      }
+      const v = [new THREE.Vector2(0, a[0][1] - (caps ? a[0][0] * .3 : 0))];
+      a.forEach(p => v.push(new THREE.Vector2(p[0], p[1])));
+      v.push(new THREE.Vector2(0, a[a.length - 1][1] + (caps ? a[a.length - 1][0] * .3 : 0)));
+      const g = new THREE.LatheGeometry(v, seg);
+      g.scale(1, 1, zs);
+      return g;
+    });
+  }
+  function noseGeo() {
+    return geo('noseW', () => {
+      const g = new THREE.BoxGeometry(.028, .05, .03, 2, 3, 2), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        const t = (y + .025) / .05; // 0 unten, 1 oben (Nasenwurzel)
+        x *= 1 - .6 * t; if (z > 0) z = z * (1 - .55 * t) + .006 * (1 - t); else z *= .5;
+        if (y < -.02 && z > 0) z -= .004;
+        p.setXYZ(i, x, y, z);
+      }
+      g.computeVertexNormals(); return g;
+    });
+  }
+  const sc2 = (pts, b) => pts.map(([r, y]) => [r * b, y]);
+  // Kopfform: Hinterkopf, schmaler Kiefer, flaches Gesicht, Kinn
+  function deformHead(g, r) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const ny = y / r;
+      let sx = .8, sz = 1;
+      if (ny < 0) { const k = Math.min(1, -ny); sx *= 1 - .3 * k * k; sz *= 1 - .1 * k; }
+      if (z < 0 && ny > -.2) sz *= 1.05;
+      x *= sx; z *= sz; y *= 1.12;
+      const f = r * .6;
+      if (z > f) z = f + (z - f) * .55;
+      if (ny < -.45 && z > 0) z += r * .1 * (-ny - .45);
+      p.setXYZ(i, x, y, z);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+  const HR = .104;
+  const headG = (key, r, a, b, c, d, rx = 0) => geo('hd' + key, () => { const g = new THREE.SphereGeometry(r, 28, 20, a, b, c, d); if (rx) g.rotateX(rx); return deformHead(g, r); });
+  const faceMats = {};
+  function faceMat(skin, brow, beard, eye, kind) {
+    const k = [skin, brow, beard, eye, kind].join('|');
+    if (faceMats[k]) return faceMats[k];
+    return faceMats[k] = new THREE.MeshStandardMaterial({ map: TEX.tex(TEX.face(skin, brow, beard, eye, kind), 1, 1), roughness: kind === 'bala' ? .95 : .55 });
+  }
+
   function human(o) {
-    const sc = o.scale || 1, bulk = o.bulk || 1;
+    const sc = o.scale || 1, b = o.bulk || 1;
     const skin = skinM(o.skin || SKIN[0]);
-    const shirt = cloth(o.shirt || '#335', o.shirtKind);
+    const top = cloth(o.shirt || '#335', o.shirtKind);
     const pants = cloth(o.pants || '#223', o.pantsKind || 'fabric');
-    const shoe = mat('shoe' + (o.shoes || '#111'), { color: o.shoes || '#111', roughness: .5 });
+    const dark = c => cloth(TEX.shade(c, -22).replace(/rgb\((\d+),(\d+),(\d+)\)/, (m, r, g, bb) => '#' + [r, g, bb].map(v => (+v).toString(16).padStart(2, '0')).join('')));
+    const shoeM = mat('shoe' + (o.shoes || '#111'), { color: o.shoes || '#111', roughness: .55 });
+    const soleM = mat('sole' + (o.boots ? 'b' : 'w'), { color: o.boots ? '#151515' : '#e9e6df', roughness: .7 });
     const glove = o.gloves ? mat('glove' + o.gloves, { color: o.gloves, roughness: .6 }) : skin;
+    const hairM = cloth(o.hairColor || '#222');
     const root = new THREE.Group();
     const p = {};
+    const add = (par, g, m, x = 0, y = 0, z = 0, sh = true) => { const q = mesh(g, m, sh); q.position.set(x, y, z); par.add(q); return q; };
+
+    // Becken
     const hips = p.hips = new THREE.Group(); hips.position.y = .95; root.add(hips);
-    { const pel = mesh(box(.32 * bulk, .16, .2 * bulk), pants); pel.position.y = -.02; hips.add(pel); }
+    add(hips, lathe('pel' + b, sc2([[.1, -.1], [.15, -.055], [.158, 0], [.152, .08], [.14, .13]], b), .66), pants);
+    // Gürtel
+    add(hips, lathe('belt' + b, sc2([[.143, .045], [.147, .065], [.147, .085], [.143, .1]], b), .67), mat('belt', { color: '#1a1714', roughness: .5 }));
+    if (!o.vest) add(hips, box(.04, .03, .01), mat('buckle', { color: '#9a9a9a', metalness: .3, roughness: .4 }), 0, .072, .1 * b);
+
+    // Oberkörper
     const torso = p.torso = new THREE.Group(); hips.add(torso);
-    const ab = mesh(cyl(.165 * bulk, .16 * bulk, .22), shirt); ab.position.y = .13; ab.scale.z = .66; torso.add(ab);
-    const ch = mesh(cyl(.205 * bulk, .17 * bulk, .34), shirt); ch.position.y = .38; ch.scale.z = .62; torso.add(ch);
-    const sh = mesh(sph(.205 * bulk, 14, 8), shirt); sh.position.y = .53; sh.scale.set(1, .38, .62); torso.add(sh);
-    p.chest = ch;
-    if (o.jacketLong) { const j = mesh(cyl(.21 * bulk, .22 * bulk, .3), shirt); j.position.y = -.05; j.scale.z = .66; torso.add(j); }
-    // Hals & Kopf
-    const neck = mesh(cyl(.055, .06, .1, 8), skin); neck.position.y = .6; torso.add(neck);
+    const tp = [[.142, .04], [.137, .13], [.142, .2], [.16, .3], [.175, .4], [.177, .46], [.168, .51], [.13, .565], [.075, .6], [.06, .615]];
+    add(torso, lathe('torso' + b, sc2(tp, b), .62), top);
+    p.chest = torso.children[0];
+    if (o.jacketLong) add(torso, lathe('coat' + b, sc2([[.18, -.25], [.172, -.1], [.158, .04], [.15, .1]], b), .68), top);
+    // Saum der Jacke
+    add(torso, lathe('hem' + b, sc2([[.148, .02], [.157, .03], [.157, .058], [.146, .068]], b), .66), dark(o.shirt || '#335'));
+    // Hals & Kragen
+    add(torso, lathe('neck', [[.052, .55], [.047, .62], [.049, .7]], 1, 12), skin);
+    const kind = o.top || (o.shirtKind === 'leather' ? 'leather' : o.shortSleeves ? 'tshirt' : 'jacket');
+    if (kind === 'jacket' || kind === 'leather') {
+      add(torso, lathe('collar' + b, [[.07 * b, .555], [.068 * b, .6], [.062 * b, .625]], .85, 14), top);
+      const zip = add(torso, box(.007, .5, .006), mat('zip', { color: '#2a2a2a', metalness: .2, roughness: .4 }), 0, .3, .113 * b, false); zip.rotation.x = -.05;
+      if (kind === 'jacket') for (const sx of [-1, 1]) add(torso, box(.075, .045, .008), dark(o.shirt || '#335'), sx * .08 * b, .17, .1 * b, false);
+    } else if (kind === 'hoodie') {
+      add(torso, box(.2 * b, .1, .01), dark(o.shirt || '#335'), 0, .16, .095 * b, false);
+      for (const sx of [-1, 1]) add(torso, cyl(.004, .004, .14, 4), mat('string', { color: '#ddd' }), sx * .03, .5, .11 * b, false);
+    } else if (kind === 'tshirt') {
+      add(torso, lathe('tneck', [[.058, .57], [.062, .6]], .9, 14), dark(o.shirt || '#335'));
+    }
+
+    // Kopf
     const head = p.head = new THREE.Group(); head.position.y = .64; torso.add(head);
-    const hm = o.mask === 'balaclava' ? mat('bala', { color: '#141416', map: TEX.tex(TEX.fabric(), 1, 1, false), roughness: .95 }) : skin;
-    const sk = mesh(sph(.112), hm); sk.position.y = .12; sk.scale.set(.9, 1.08, 1); head.add(sk);
-    const jaw = mesh(sph(.085, 10, 8), hm); jaw.position.set(0, .06, .025); jaw.scale.set(.95, .8, 1); head.add(jaw);
-    // Gesicht
-    const eyeM = mat('eye', { color: '#111', roughness: .2 });
-    const whiteM = mat('eyew', { color: '#e8e4dc', roughness: .3 });
-    for (const sx of [-1, 1]) {
-      const w = mesh(sph(.018, 8, 6), o.mask === 'balaclava' ? skin : whiteM, false); w.position.set(sx * .038, .135, .092); w.scale.z = .5; head.add(w);
-      const e = mesh(sph(.01, 6, 5), eyeM, false); e.position.set(sx * .038, .135, .1); head.add(e);
-      if (o.mask !== 'balaclava') {
-        const br = mesh(box(.04, .009, .01), mat('brow' + (o.hairColor || '#222'), { color: o.hairColor || '#222' }), false); br.position.set(sx * .038, .163, .1); br.rotation.z = -sx * .12; head.add(br);
-        const ear = mesh(sph(.025, 8, 6), skin, false); ear.position.set(sx * .1, .12, 0); ear.scale.set(.5, 1, .8); head.add(ear);
-      }
+    const beard = o.beard != null ? o.beard : (o.mask ? 0 : Math.random() < .45 ? (Math.random() < .5 ? 2 : 1) : 0);
+    const fk = o.mask === 'balaclava' ? 'bala' : 'face';
+    const face = mesh(headG('skull', HR, 0, PI * 2, 0, PI), faceMat(o.skin || SKIN[0], o.hairColor || '#2a2018', beard, o.eye || '#4a3524', fk));
+    face.position.y = .12; head.add(face);
+    const headSkin = o.mask === 'balaclava' ? cloth('#141416') : skin;
+    // Nase & Ohren (Silhouette)
+    if (o.mask !== 'balaclava' && o.mask !== 'gasmask') {
+      const nose = add(head, noseGeo(), skin, 0, .108, .083, false); nose.rotation.x = -.12;
     }
-    if (o.mask === 'balaclava') { const sl = mesh(box(.12, .04, .02), skin, false); sl.position.set(0, .135, .09); head.add(sl); }
-    else {
-      const nose = mesh(geo('nose', () => new THREE.ConeGeometry(.018, .05, 6)), skin, false); nose.position.set(0, .11, .108); nose.rotation.x = PI / 2.4; head.add(nose);
-      const mouth = mesh(box(.04, .007, .01), mat('mouth', { color: '#6a3a32' }), false); mouth.position.set(0, .065, .1); head.add(mouth);
+    for (const sx of [-1, 1]) { const ear = add(head, sph(.024, 10, 8), headSkin, sx * .081, .122, -.006, false); ear.scale.set(.42, 1, .75); }
+    // Haare / Bart
+    const hw = o.head === 'hair' ? 'short' : (o.head || 'short');
+    if (hw === 'short' || hw === 'buzz' || hw === 'long') {
+      const off = hw === 'buzz' ? .004 : hw === 'long' ? .013 : .009;
+      const hr = mesh(headG('hair' + hw, HR + off, 0, PI * 2, 0, PI * (hw === 'long' ? .7 : .55), hw === 'long' ? -.68 : -.45), hairM);
+      hr.position.set(0, .12, -.003); if (hw !== 'buzz') hr.scale.set(1, 1.03, 1); head.add(hr);
     }
-    // Haare / Kopfbedeckung
-    const hc = o.hairColor || '#222';
-    const hw = o.head || 'hair';
-    if (hw === 'hair' || hw === 'short') { const hr = mesh(capS(.118), mat('hair' + hc, { color: hc, roughness: .9 })); hr.position.y = .13; hr.rotation.x = -.25; hr.scale.set(.93, hw === 'short' ? .85 : 1, 1.04); head.add(hr); }
-    if (hw === 'police') {
+        if (hw === 'police') {
       const cm = mat('pcap', { color: '#1d2a44', roughness: .7 });
-      const c1 = mesh(cyl(.13, .118, .07, 16), cm); c1.position.set(0, .225, -.005); head.add(c1);
-      const band = mesh(cyl(.119, .119, .03, 16), mat('pband', { map: TEX.tex(TEX.checker('#1d2a44', '#e8edf5'), 6, 1), roughness: .6 })); band.position.set(0, .2, -.005); head.add(band);
-      const brim = mesh(cyl(.09, .09, .012, 12), mat('brim', { color: '#0c0f16', roughness: .3 })); brim.position.set(0, .19, .09); brim.scale.z = .7; brim.rotation.x = .2; head.add(brim);
-      const star = mesh(sph(.016, 6, 4), mat('star', { color: '#d6b45a', metalness: .9, roughness: .3 }), false); star.position.set(0, .23, .12); head.add(star);
+      const crown = add(head, lathe('pcrown', [[.112, 0], [.114, .035], [.135, .075], [.128, .086], [.0, .088]], 1, 20), cm, 0, .185, -.01); crown.rotation.x = -.08;
+      const band = add(head, cyl(.115, .115, .034, 20), mat('pband', { map: TEX.tex(TEX.checker('#1d2a44', '#e8edf5'), 6, 1), roughness: .6 }), 0, .2, -.008);
+      band.rotation.x = -.08;
+      const visor = add(head, geo('visor2', () => new THREE.CylinderGeometry(.112, .112, .008, 16, 1, false, -PI / 2, PI)), mat('brim', { color: '#0c0f16', roughness: .25 }), 0, .186, .02);
+      visor.scale.set(1, 1, .85); visor.rotation.x = .28;
+      add(head, sph(.017, 8, 6), mat('star', { color: '#d6b45a', metalness: .9, roughness: .3 }), 0, .235, .118, false);
     }
     if (hw === 'helmet' || hw === 'sekhelmet') {
-      const hcM = mat('helm' + hw, { color: hw === 'sekhelmet' ? '#202421' : '#152238', roughness: .35, metalness: .2 });
-      const hm2 = mesh(geo('helm', () => new THREE.SphereGeometry(.15, 16, 10, 0, PI * 2, 0, PI * .6)), hcM); hm2.position.y = .14; head.add(hm2);
-      if (hw === 'helmet') {
-        const vis = mesh(geo('visor', () => new THREE.CylinderGeometry(.155, .155, .14, 16, 1, true, -PI * .45, PI * .9)), mat('visor', { color: '#9fc2e6', transparent: true, opacity: .32, roughness: .05, metalness: .3, side: THREE.DoubleSide }), false);
-        vis.position.set(0, .12, .0); head.add(vis);
-        const nk = mesh(cyl(.13, .14, .08, 12), hcM); nk.position.set(0, .04, -.03); head.add(nk);
+      const sek = hw === 'sekhelmet';
+      const hcM = mat('helm' + hw, { color: sek ? '#2a2e2a' : '#152238', roughness: .35, metalness: .15 });
+      const hm2 = add(head, geo('helm2', () => new THREE.SphereGeometry(.142, 22, 14, 0, PI * 2, 0, PI * .58)), hcM, 0, .125, -.008); hm2.scale.set(.92, 1, 1.05);
+      if (!sek) {
+        add(head, geo('visor3', () => new THREE.CylinderGeometry(.148, .148, .15, 18, 1, true, -PI * .45, PI * .9)), mat('visor', { color: '#9fc2e6', transparent: true, opacity: .3, roughness: .05, metalness: .3, side: THREE.DoubleSide }), 0, .11, .002, false).scale.set(.92, 1, 1);
+        add(head, lathe('nguard', [[.12, -.02], [.13, .05], [.12, .09]], 1, 16), hcM, 0, .04, -.025).scale.set(.95, 1, .9);
+      } else {
+        for (const sx of [-1, 1]) { const ec = add(head, cyl(.04, .04, .03, 12), hcM, sx * .088, .115, -.005); ec.rotation.z = PI / 2; }
+        add(head, box(.03, .015, .05), mat('rail', { color: '#111', metalness: .5 }), 0, .27, .05);
       }
     }
-    if (hw === 'hood') { const hd = mesh(geo('hood', () => new THREE.SphereGeometry(.14, 14, 10, PI * .15, PI * 1.7, 0, PI * .7)), shirt); hd.position.set(0, .12, -.01); hd.rotation.y = PI; head.add(hd); }
+    if (hw === 'hood') {
+      const hd = mesh(headG('hood4', HR + .022, PI * .5 + .85, PI * 2 - 1.7, 0, PI * .82, -.2), top);
+      hd.position.set(0, .125, -.01); hd.material = mat('hoodside' + (o.shirt || '#335'), { color: o.shirt || '#335', map: fabricT, roughness: .92, side: THREE.DoubleSide }); head.add(hd);
+    }
     if (hw === 'beanie' || hw === 'cap') {
-      const bc = o.hatColor || '#222';
-      const b = mesh(capS(.122), cloth(bc)); b.position.y = .14; b.rotation.x = -.15; head.add(b);
-      if (hw === 'cap') { const br = mesh(box(.15, .012, .1), cloth(bc)); br.position.set(0, .19, .12); br.rotation.x = .15; head.add(br); }
+      const bc = cloth(o.hatColor || '#222');
+      const bn = mesh(headG('beanie2', HR + .014, 0, PI * 2, 0, PI * .5, -.25), bc); bn.position.set(0, .13, -.004); head.add(bn);
+      if (hw === 'cap') { const br = add(head, geo('cbrim', () => new THREE.CylinderGeometry(.085, .085, .008, 14, 1, false, -PI / 2, PI)), bc, 0, .2, .07); br.scale.set(1, 1, 1.15); br.rotation.x = .12; }
+      else add(head, lathe('bfold', [[.098, -.02], [.1, .02]], .95, 16), bc, 0, .17, -.006).rotation.x = -.25;
     }
     if (o.mask === 'gasmask') {
       const gm = mat('gmask', { color: '#1a1c1e', roughness: .5 });
-      const f = mesh(sph(.08, 10, 8), gm); f.position.set(0, .09, .07); f.scale.set(1, 1, .7); head.add(f);
-      const fl = mesh(cyl(.035, .035, .06, 10), gm); fl.rotation.x = PI / 2; fl.position.set(0, .06, .14); head.add(fl);
-      for (const sx of [-1, 1]) { const ln = mesh(sph(.03, 8, 6), mat('lens', { color: '#3c5a6e', roughness: .1, metalness: .5 }), false); ln.position.set(sx * .04, .14, .1); ln.scale.z = .4; head.add(ln); }
+      const f = add(head, sph(.078, 14, 10), gm, 0, .09, .055); f.scale.set(1, 1.05, .75);
+      const fl = add(head, cyl(.034, .03, .06, 12), gm, 0, .05, .115); fl.rotation.x = PI / 2.4;
+      for (const sx of [-1, 1]) { const ln = add(head, sph(.027, 10, 8), mat('lens', { color: '#3c5a6e', roughness: .1, metalness: .5 }), sx * .033, .135, .085, false); ln.scale.z = .4; }
     }
-    if (o.mask === 'scarfmask') { const sm = mesh(cyl(.1, .095, .08, 12), cloth(o.scarf ? o.scarf[0] : '#222')); sm.position.set(0, .06, .015); head.add(sm); }
-    // Weste
+    if (o.mask === 'scarfmask') add(head, lathe('smask', [[.083, .0], [.09, .05], [.082, .1]], .95, 16), cloth(o.scarf ? o.scarf[0] : '#222'), 0, .02, .01);
+
+    // Uniform / Schutzausrüstung
+    const zf = .62 * b;
+    if (o.vest === 'police') {
+      const refl = mat('refl', { color: '#d9dee5', roughness: .25, metalness: .6, emissive: '#2a2a2a' });
+      for (const y of [.25, .31]) add(torso, lathe('rb' + b + y, sc2([[.164, y], [.166, y + .018]], b), .63), refl, 0, 0, 0, false);
+      for (const sx of [-1, 1]) { const ep = add(torso, box(.06, .012, .13), top, sx * .13 * b, .535, 0); ep.rotation.z = sx * -.35; }
+      add(torso, box(.045, .07, .03), mat('radio', { color: '#111', roughness: .4 }), .08 * b, .42, .105 * b);
+      add(torso, cyl(.004, .004, .08, 4), mat('radio', { color: '#111' }), .095 * b, .49, .105 * b, false);
+      add(torso, box(.05, .015, .004), mat('ntag', { color: '#c9d3e2', metalness: .4 }), -.08 * b, .43, .109 * b, false);
+    }
+    if (o.vest === 'riot' || o.vest === 'gas') {
+      const am = mat('armor', { color: '#0e1524', roughness: .42, metalness: .1 });
+      add(torso, lathe('chplate' + b, sc2([[.15, .18], [.178, .3], [.188, .42], [.175, .5], [.14, .54]], b), .7), am);
+      add(hips, lathe('tasset' + b, sc2([[.17, -.04], [.168, .06]], b), .7), am);
+    }
+    if (o.vest === 'sek') {
+      const pc = mat('pcarrier', { color: '#3a3f33', map: fabricT, roughness: .85 });
+      add(torso, box(.3 * b, .3, .05), pc, 0, .34, .1 * b);
+      add(torso, box(.3 * b, .3, .05), pc, 0, .34, -.1 * b);
+      for (const sx of [-1, 0, 1]) add(torso, box(.075, .1, .04), pc, sx * .085 * b, .26, .14 * b);
+      for (const sx of [-1, 1]) add(torso, box(.05, .02, .22), pc, sx * .1 * b, .5, 0);
+    }
     if (o.vest) {
-      const vc = { police: '#1c2b48', riot: '#121a2a', sek: '#26292a', gas: '#121a2a' }[o.vest];
-      const vm = cloth(vc);
-      const v = mesh(cyl(.218 * bulk, .19 * bulk, .4), vm); v.position.y = .33; v.scale.z = .7; torso.add(v);
-      if (o.vest === 'riot' || o.vest === 'gas') {
-        for (const sx of [-1, 1]) { const pad = mesh(sph(.1, 10, 8), mat('pad', { color: '#0d1320', roughness: .4 })); pad.position.set(sx * .24 * bulk, .52, 0); pad.scale.set(1, .8, 1); torso.add(pad); }
-      }
-      const txt = mesh(geo('vtxt', () => new THREE.PlaneGeometry(.3, .075)), mat('vtxt' + o.vest, { map: TEX.tex(TEX.text(o.vest === 'sek' ? 'POLIZEI' : 'POLIZEI', { w: 256, h: 64, color: o.vest === 'sek' ? '#cfd3c8' : '#f2f5fa' })), transparent: true, roughness: .5 }), false);
-      txt.position.set(0, .42, -.142 * bulk); txt.rotation.y = PI; torso.add(txt);
-      if (o.vest === 'police') {
-        const st = mesh(cyl(.221 * bulk, .214 * bulk, .03), mat('refl', { color: '#d9dee5', roughness: .25, metalness: .6, emissive: '#222' }), false); st.position.y = .24; st.scale.z = .71; torso.add(st);
-        const t2 = txt.clone(); t2.scale.set(.6, .6, 1); t2.position.set(0, .44, .145 * bulk); t2.rotation.y = 0; torso.add(t2);
-      }
+      const txt = mesh(geo('vtxt', () => new THREE.PlaneGeometry(.3, .075)), mat('vtxt' + o.vest, { map: TEX.tex(TEX.text('POLIZEI', { w: 256, h: 64, color: o.vest === 'sek' ? '#cfd3c8' : '#f2f5fa' })), transparent: true, roughness: .5 }), false);
+      txt.position.set(0, .42, -(o.vest === 'sek' ? .128 : o.vest === 'police' ? .112 : .135) * b); txt.rotation.y = PI; torso.add(txt);
+      if (o.vest === 'police') { const t2 = txt.clone(); t2.scale.set(.55, .55, 1); t2.position.set(-.02, .355, .112 * b); t2.rotation.y = 0; torso.add(t2); }
     }
     if (o.scarf) {
       const sm = mat('scf' + o.scarf, { map: TEX.tex(TEX.scarf(o.scarf[0], o.scarf[1]), 4, 1), roughness: .95 });
-      const tor = mesh(geo('scarfT', () => new THREE.TorusGeometry(.075, .03, 6, 14)), sm); tor.rotation.x = PI / 2; tor.position.y = .585; torso.add(tor);
-      const end = mesh(box(.07, .3, .02), sm); end.position.set(.06, .42, .15); end.rotation.z = .1; torso.add(end);
+      const tor = add(torso, geo('scarfT2', () => new THREE.TorusGeometry(.068, .026, 8, 18)), sm, 0, .585, .005); tor.rotation.x = PI / 2; tor.scale.set(1.05, .9, 1);
+      const end = add(torso, box(.065, .32, .018), sm, .05, .41, .118 * b); end.rotation.z = .08;
     }
+
     // Arme
     function arm(side) {
       const a = new THREE.Group(); a.rotation.order = 'YXZ';
-      a.position.set(side * .235 * bulk, .52, 0);
-      a.add(mesh(sph(.065 * bulk, 10, 8), shirt));
-      a.add(mesh(hang(.06 * bulk, .05 * bulk, .29), shirt));
+      a.position.set(side * .178 * b, .5, 0);
+      const sleeve = o.shortSleeves ? skin : top;
+      add(a, lathe('uarm' + b + !!o.shortSleeves, sc2([[.054, .0], [.055, -.06], [.051, -.15], [.044, -.24], [.04, -.29]], b), .95, 20, true), o.shortSleeves ? skin : top);
+      add(a, sph(.06 * b, 18, 12), top, 0, .005, 0).scale.set(1, .9, .92);
+      if (o.shortSleeves) add(a, lathe('sleeve' + b, sc2([[.065, .02], [.064, -.08], [.062, -.13]], b), .97), top);
+      if (o.vest === 'police') add(a, lathe('arb' + b, sc2([[.054, -.1], [.054, -.085]], b), .96), mat('refl', {}), 0, 0, 0, false);
+      if (o.vest === 'riot' || o.vest === 'gas') { const sp = add(a, geo('spad', () => new THREE.SphereGeometry(.075, 14, 10, 0, PI * 2, 0, PI * .55)), mat('armor', {}), 0, .015, 0); sp.scale.set(b, 1.1, b); add(a, lathe('uguard' + b, sc2([[.058, -.06], [.06, -.2]], b), 1), mat('armor', {})); }
       const f = new THREE.Group(); f.position.y = -.29; a.add(f);
-      f.add(mesh(sph(.05 * bulk, 8, 6), o.shortSleeves ? skin : shirt));
-      f.add(mesh(hang(.05 * bulk, .04, .26), o.shortSleeves ? skin : shirt));
-      const h = new THREE.Group(); h.position.y = -.27; f.add(h);
-      const hm3 = mesh(sph(.045, 8, 6), glove); hm3.scale.set(.9, 1.2, .7); hm3.position.y = -.03; h.add(hm3);
+      add(f, lathe('farm' + b, sc2([[.041, .0], [.045, -.05], [.039, -.15], [.031, -.23], [.028, -.25]], b), .9, 20, true), o.shortSleeves ? skin : top);
+      if (!o.shortSleeves) add(f, lathe('cuff' + b, sc2([[.037, -.195], [.04, -.205], [.038, -.245]], b), .92), dark(o.shirt || '#335'));
+      if (o.vest === 'riot' || o.vest === 'gas') add(f, lathe('fguard' + b, sc2([[.052, -.04], [.046, -.2]], b), 1), mat('armor', {}));
+      const hnd = new THREE.Group(); hnd.position.y = -.255; f.add(hnd);
+      // Hand mit Fingern und Daumen
+      add(hnd, box(.07, .08, .03), glove, side * .002, -.042, 0).rotation.z = side * .05;
+      for (let i = 0; i < 4; i++) {
+        const fg = add(hnd, hang(.0095, .008, i === 0 || i === 3 ? .055 : .065, 5), glove, side * (-.025 + i * .0167) * -1, -.08, .003, false);
+        fg.rotation.x = -.35;
+      }
+      const th = add(hnd, hang(.011, .009, .05, 5), glove, side * -.035, -.03, .015, false); th.rotation.set(-.6, 0, side * -.6);
       torso.add(a);
-      return [a, f, h];
+      return [a, f, hnd];
     }
     [p.armL, p.foreL, p.handL] = arm(1);
     [p.armR, p.foreR, p.handR] = arm(-1);
+    // Beine
     function leg(side) {
-      const l = new THREE.Group(); l.position.set(side * .095 * bulk, -.03, 0);
-      l.add(mesh(hang(.085 * bulk, .065, .44), pants));
+      const l = new THREE.Group(); l.position.set(side * .088 * b, -.04, 0);
+      add(l, lathe('thigh' + b, sc2([[.086, .03], [.087, -.04], [.078, -.18], [.064, -.34], [.054, -.43]], b), .95, 20, true), pants);
+      if (o.vest === 'sek') add(l, box(.05, .14, .05), mat('pcarrier', {}), side * -.06, -.12, 0);
       const s = new THREE.Group(); s.position.y = -.44; l.add(s);
-      s.add(mesh(sph(.065, 8, 6), pants));
-      s.add(mesh(hang(.064, .05, .43), pants));
-      const ft = mesh(box(.1, .08, .25), shoe); ft.position.set(0, -.44, .05); s.add(ft);
+      add(s, lathe('shin' + b, sc2([[.053, .0], [.06, -.1], [.052, -.22], [.039, -.36], [.036, -.41]], b), .95, 20, true), pants);
+      if (!o.boots) add(s, lathe('hemP' + b, sc2([[.043, -.35], [.05, -.36], [.05, -.415]], b), .95), dark(o.pants || '#223'));
+      if (o.vest === 'riot' || o.vest === 'gas' || o.vest === 'sek') { const kp = add(s, sph(.05, 10, 8), mat('armor', { color: '#0e1524' }), 0, -.02, .04); kp.scale.set(1, 1, .7); }
+      if (o.vest === 'riot' || o.vest === 'gas') add(s, lathe('sguard', [[.058, -.05], [.064, -.15], [.05, -.34]], .95), mat('armor', {}), 0, 0, .012);
+      const ft = new THREE.Group(); ft.position.y = -.42; s.add(ft);
+      if (o.boots) add(ft, lathe('boot', [[.042, -.03], [.044, .07]], 1, 12), shoeM);
+      const up = add(ft, sph(.052, 14, 10), shoeM, 0, -.022, .045); up.scale.set(.95, .75, 2.2);
+      add(ft, box(.1, .025, .265), soleM, 0, -.058, .045);
+      add(ft, box(.088, .045, .06), shoeM, 0, -.03, -.05);
       hips.add(l);
-      return [l, s];
+      return [l, s, ft];
     }
-    [p.legL, p.shinL] = leg(1);
-    [p.legR, p.shinR] = leg(-1);
+    [p.legL, p.shinL, p.footL] = leg(1);
+    [p.legR, p.shinR, p.footR] = leg(-1);
     root.scale.setScalar(sc);
-    const h = { root, p, hipY: .95, st: { phase: Math.random() * 6, speed: 0, mode: 'idle', k: 0, recoil: 0, time: Math.random() * 9, arrest: 0 } };
+    const h = { root, p, hipY: .95, face, st: { phase: Math.random() * 6, speed: 0, mode: 'idle', k: 0, recoil: 0, time: Math.random() * 9, arrest: 0, gait: .92 + Math.random() * .16, swing: .85 + Math.random() * .3 } };
     return h;
   }
 
@@ -158,51 +278,73 @@ window.MODELS = (function () {
     const s = h.st, P = h.p;
     s.time += dt;
     const sp = s.speed;
-    s.phase += dt * (sp * 3.1 + (sp > 0 ? .5 : 0));
-    const w = Math.min(1, sp / 1.6), sw = Math.sin(s.phase), cw = Math.cos(s.phase);
-    const run = Math.min(1, Math.max(0, (sp - 2.4) / 1.5));
-    P.legL.rotation.x = -sw * (.55 + .3 * run) * w;
-    P.legR.rotation.x = sw * (.55 + .3 * run) * w;
-    P.shinL.rotation.x = w * (.12 + (.7 + .6 * run) * Math.max(0, cw));
-    P.shinR.rotation.x = w * (.12 + (.7 + .6 * run) * Math.max(0, -cw));
-    P.hips.position.y = h.hipY + (Math.abs(cw) * .05 - .03) * w;
-    P.hips.rotation.y = sw * .08 * w;
-    P.torso.rotation.y = -sw * .12 * w;
-    P.torso.rotation.x = (.06 + .14 * run) * w;
-    P.torso.rotation.z = 0;
-    const breathe = Math.sin(s.time * 1.8) * .015;
-    P.armL.rotation.set(sw * (.45 + .5 * run) * w + breathe, 0, .1 + breathe);
-    P.armR.rotation.set(-sw * (.45 + .5 * run) * w - breathe, 0, -.1 - breathe);
-    P.foreL.rotation.x = -.15 - (.35 + .8 * run) * w;
-    P.foreR.rotation.x = -.15 - (.35 + .8 * run) * w;
-    P.head.rotation.set(0, 0, 0);
+    s.phase += dt * (sp > .05 ? (2.6 + sp * 1.75) * s.gait : 0);
+    const w = Math.min(1, sp / 1.4), sw = Math.sin(s.phase), cw = Math.cos(s.phase);
+    const run = Math.min(1, Math.max(0, (sp - 2.6) / 1.3));
+    const amp = (.38 + .14 * Math.min(sp, 3)) * w;
+    // Beine: Schwungbein beugt das Knie, Standbein streckt sich
+    const lL = -sw * amp, lR = sw * amp;
+    const kL = w * (.08 + (.75 + .7 * run) * Math.max(0, cw) * Math.max(0, cw) + .1 * Math.max(0, -sw));
+    const kR = w * (.08 + (.75 + .7 * run) * Math.max(0, -cw) * Math.max(0, -cw) + .1 * Math.max(0, sw));
+    P.legL.rotation.set(lL, 0, .02); P.legR.rotation.set(lR, 0, -.02);
+    P.shinL.rotation.x = kL; P.shinR.rotation.x = kR;
+    // Füße bleiben flach, rollen beim Abdrücken ab
+    P.footL.rotation.x = -(lL + kL) * .9 + Math.max(0, lL) * .5 * w - Math.max(0, -lL) * .15 * w;
+    P.footR.rotation.x = -(lR + kR) * .9 + Math.max(0, lR) * .5 * w - Math.max(0, -lR) * .15 * w;
+    // Becken: Auf und Ab, Kippen, Drehen
+    P.hips.position.y = h.hipY - .015 * w - .03 * run + Math.abs(cw) * (.035 + .03 * run) * w;
+    P.hips.rotation.set(0, sw * .1 * w, -cw * .045 * w);
+    const breathe = Math.sin(s.time * 1.7) * .012;
+    P.torso.rotation.set((.04 + .18 * run) * w + breathe * .5, -sw * .16 * w, cw * .04 * w);
+    P.head.rotation.set(-(.04 + .14 * run) * w + Math.sin(s.phase * 2) * .02 * w, sw * .1 * w, -cw * .02 * w);
+    // Arme pendeln gegengleich
+    const aa = (.32 + .18 * Math.min(sp, 3) + .4 * run) * w * s.swing;
+    P.armL.rotation.set(sw * aa + breathe, 0, .12 + breathe);
+    P.armR.rotation.set(-sw * aa - breathe, 0, -.12 - breathe);
+    P.foreL.rotation.x = -.18 - (.22 + .9 * run) * w - Math.max(0, -sw) * .25 * w;
+    P.foreR.rotation.x = -.18 - (.22 + .9 * run) * w - Math.max(0, sw) * .25 * w;
+    if (w < .1) {
+      // Stehen: leichtes Gewichtverlagern
+      const ws = Math.sin(s.time * .7 + s.gait * 9);
+      P.hips.rotation.z = ws * .025; P.hips.position.x = ws * .015;
+      P.shinL.rotation.x = .06 + Math.max(0, ws) * .12; P.legL.rotation.x = -Math.max(0, ws) * .06;
+      P.shinR.rotation.x = .06 + Math.max(0, -ws) * .12; P.legR.rotation.x = -Math.max(0, -ws) * .06;
+      P.footL.rotation.x = -(P.legL.rotation.x + P.shinL.rotation.x); P.footR.rotation.x = -(P.legR.rotation.x + P.shinR.rotation.x);
+      P.torso.rotation.z = -ws * .02;
+    } else P.hips.position.x = 0;
     s.recoil = Math.max(0, s.recoil - dt * 6);
     const r = s.recoil;
     switch (s.mode) {
       case 'aim':
-        P.armR.rotation.set(-PI / 2 - .05 - r * .5, .32, 0); P.foreR.rotation.x = -.05 - r * .3;
-        P.armL.rotation.set(-PI / 2 + .05 - r * .4, -.55, 0); P.foreL.rotation.x = -.35;
-        P.torso.rotation.x = -r * .06; P.head.rotation.x = .08; break;
+        P.armR.rotation.set(-PI / 2 - .05 - r * .5, .36, 0); P.foreR.rotation.x = -.05 - r * .3;
+        P.armL.rotation.set(-PI / 2 + .05 - r * .4, -.6, 0); P.foreL.rotation.x = -.35;
+        P.torso.rotation.x = -r * .06; P.head.rotation.set(.08, 0, 0);
+        if (w < .1) { P.legL.rotation.x = -.2; P.shinL.rotation.x = .25; P.footL.rotation.x = -.05; P.legR.rotation.x = .15; P.shinR.rotation.x = .1; P.footR.rotation.x = -.25; }
+        break;
       case 'rifle':
-        P.armR.rotation.set(-1.05 - r * .2, .45, 0); P.foreR.rotation.x = -1.25;
-        P.armL.rotation.set(-1.45 - r * .2, -.75, 0); P.foreL.rotation.x = -.45;
-        P.torso.rotation.x = -r * .05; P.head.rotation.set(.12, .1, 0); break;
+        P.armR.rotation.set(-1.05 - r * .2, .5, 0); P.foreR.rotation.x = -1.25;
+        P.armL.rotation.set(-1.45 - r * .2, -.8, 0); P.foreL.rotation.x = -.45;
+        P.torso.rotation.set(.06 - r * .05, 0, 0); P.head.rotation.set(.12, .1, 0);
+        if (w < .1) { P.legL.rotation.x = -.25; P.shinL.rotation.x = .3; P.footL.rotation.x = -.05; P.legR.rotation.x = .2; P.shinR.rotation.x = .15; P.footR.rotation.x = -.35; }
+        break;
       case 'launcher':
-        P.armR.rotation.set(-.9, .45, 0); P.foreR.rotation.x = -1.1;
-        P.armL.rotation.set(-1.25 - r * .6, -.6, 0); P.foreL.rotation.x = -.6;
+        P.armR.rotation.set(-.9, .5, 0); P.foreR.rotation.x = -1.1;
+        P.armL.rotation.set(-1.25 - r * .6, -.65, 0); P.foreL.rotation.x = -.6;
         P.torso.rotation.x = -.15 - r * .25; break;
       case 'swing': {
-        const k = s.k; // 0..1
+        const k = s.k;
         const up = k < .45 ? k / .45 : 1 - (k - .45) / .55;
-        P.armR.rotation.set(lerp(-.4, -2.9, up < 1 && k > .45 ? Math.pow(up, .4) : up), .2, -.2); P.foreR.rotation.x = -.6 * up;
+        P.armR.rotation.set(lerp(-.4, -2.9, k > .45 ? Math.pow(up, .4) : up), .2, -.2); P.foreR.rotation.x = -.6 * up;
         P.armL.rotation.set(-1.2, -.3, 0); P.foreL.rotation.x = -1.2;
-        P.torso.rotation.y = lerp(-.3, .25, up); P.torso.rotation.x = k > .45 ? .18 : 0; break;
+        P.torso.rotation.y = lerp(-.3, .25, up); P.torso.rotation.x = k > .45 ? .18 : 0;
+        P.legL.rotation.x = -.3; P.shinL.rotation.x = .35; P.footL.rotation.x = -.05; P.legR.rotation.x = .2; P.shinR.rotation.x = .1; P.footR.rotation.x = -.3;
+        break;
       }
       case 'throw': {
         const k = s.k;
         const a = k < .5 ? lerp(-.2, -2.9, k / .5) : lerp(-2.9, -1.0, (k - .5) / .5);
         P.armR.rotation.set(a, .2, -.25); P.foreR.rotation.x = k < .5 ? -1.2 : -.2;
-        P.torso.rotation.y = k < .5 ? -.35 : .2; break;
+        P.torso.rotation.y = k < .5 ? -.35 : .2; P.torso.rotation.x = k < .5 ? -.1 : .2; break;
       }
       case 'cheer': {
         const t = s.time * 7;
@@ -217,13 +359,13 @@ window.MODELS = (function () {
       }
       case 'arrest': {
         const k = Math.min(1, s.arrest * 2.2);
-        P.hips.position.y = lerp(h.hipY, .5, k);
-        P.legL.rotation.x = lerp(0, -1.45, k); P.shinL.rotation.x = lerp(0, 2.6, k);
-        P.legR.rotation.x = lerp(0, -.1, k); P.shinR.rotation.x = lerp(0, 2.0, k);
-        P.hips.rotation.y = 0; P.torso.rotation.set(lerp(0, .15, k), 0, 0);
+        P.hips.position.y = lerp(h.hipY, .52, k); P.hips.position.x = 0;
+        P.legL.rotation.x = lerp(0, -1.45, k); P.shinL.rotation.x = lerp(0, 1.55, k); P.footL.rotation.x = lerp(0, -.1, k);
+        P.legR.rotation.x = lerp(0, .1, k); P.shinR.rotation.x = lerp(0, 1.95, k); P.footR.rotation.x = lerp(0, .9, k);
+        P.hips.rotation.set(0, 0, 0); P.torso.rotation.set(lerp(0, .12, k), 0, 0);
         P.armL.rotation.set(lerp(0, -2.75, k), 0, .5 * k); P.foreL.rotation.x = -2.2 * k;
         P.armR.rotation.set(lerp(0, -2.75, k), 0, -.5 * k); P.foreR.rotation.x = -2.2 * k;
-        P.head.rotation.x = .35 * k;
+        P.head.rotation.set(.35 * k, 0, 0);
         break;
       }
     }
@@ -285,20 +427,22 @@ window.MODELS = (function () {
     const skin = SKIN[(Math.random() * 6) | 0];
     let h;
     if (kind === 'streife') {
-      h = human({ skin, shirt: '#22314f', pants: '#1a243a', shoes: '#0b0b0b', head: 'police', vest: 'police', hairColor: HAIR[(Math.random() * 6) | 0] });
+      h = human({ skin, shirt: '#1f2d4a', pants: '#1a243a', shoes: '#0b0b0b', boots: true, head: 'police', vest: 'police', hairColor: HAIR[(Math.random() * 6) | 0], beard: Math.random() < .25 ? 1 : 0 });
       const g = pistol(); h.p.handR.add(g); h.muzzle = g.userData.muzzle; h.aimMode = 'aim';
-      const hol = mesh(box(.06, .12, .08), mat('hol', { color: '#111' })); hol.position.set(-.19, -.05, 0); h.p.hips.add(hol);
+      const bm = mat('hol', { color: '#111', roughness: .45 });
+      const hol = mesh(box(.05, .15, .07), bm); hol.position.set(-.165, -.02, .02); h.p.hips.add(hol);
+      for (const x of [.06, .12, -.08]) { const pu = mesh(box(.045, .055, .035), bm); pu.position.set(x, .06, .1); pu.rotation.y = x * 2; h.p.hips.add(pu); }
+      const cuffs = mesh(box(.06, .04, .03), bm); cuffs.position.set(.04, .065, -.12); h.p.hips.add(cuffs);
     } else if (kind === 'bereitschaft') {
-      h = human({ skin, shirt: '#15203a', pants: '#121a2c', shoes: '#050505', head: 'helmet', vest: 'riot', bulk: 1.15, gloves: '#0b0b0b' });
+      h = human({ skin, shirt: '#15203a', pants: '#121a2c', shoes: '#050505', boots: true, head: 'helmet', vest: 'riot', bulk: 1.12, gloves: '#0b0b0b', beard: Math.random() < .3 ? 1 : 0 });
       const b = baton(); h.p.handR.add(b); h.baton = b;
       const s = shield(); s.position.set(.12, .25, .42); s.rotation.y = -.15; h.p.torso.add(s); h.aimMode = 'swing';
-      for (const side of [1, -1]) { const sg = mesh(cyl(.075, .07, .3, 10), mat('shin', { color: '#0d1320', roughness: .4 })); sg.position.set(0, -.2, .03); h.p[side > 0 ? 'shinL' : 'shinR'].add(sg); }
     } else if (kind === 'sek') {
-      h = human({ skin, shirt: '#2a2d2b', pants: '#262927', shoes: '#111', head: 'sekhelmet', mask: 'balaclava', vest: 'sek', bulk: 1.08, gloves: '#151515' });
+      h = human({ skin, shirt: '#2a2d2b', pants: '#2c302a', shoes: '#111', boots: true, head: 'sekhelmet', mask: 'balaclava', vest: 'sek', bulk: 1.06, gloves: '#151515' });
       const r = rifle(); r.position.set(-.13, .48, .28); h.p.torso.add(r); h.muzzle = r.userData.muzzle; h.aimMode = 'rifle';
-      const gogg = mesh(box(.16, .045, .04), mat('gog', { color: '#0a0a0a', roughness: .1, metalness: .6 })); gogg.position.set(0, .14, .1); h.p.head.add(gogg);
+      const gogg = mesh(box(.16, .045, .04), mat('gog', { color: '#0a0a0a', roughness: .1, metalness: .6 })); gogg.position.set(0, .145, .085); h.p.head.add(gogg);
     } else if (kind === 'gas') {
-      h = human({ skin, shirt: '#15203a', pants: '#121a2c', shoes: '#050505', head: 'helmet', mask: 'gasmask', vest: 'gas', bulk: 1.1, gloves: '#0b0b0b' });
+      h = human({ skin, shirt: '#15203a', pants: '#121a2c', shoes: '#050505', boots: true, head: 'helmet', mask: 'gasmask', vest: 'gas', bulk: 1.1, gloves: '#0b0b0b' });
       const l = launcher(); l.position.set(-.12, .44, .25); h.p.torso.add(l); h.muzzle = l.userData.muzzle; h.aimMode = 'launcher'; h.launcher = l;
       const bag = mesh(box(.22, .26, .12), cloth('#2b3a2b')); bag.position.set(0, .35, -.2); h.p.torso.add(bag);
     }
@@ -400,12 +544,15 @@ window.MODELS = (function () {
     const o = { skin, hairColor, shirt: pick(JACKETS), pants: pick(PANTS), pantsKind: Math.random() < .7 ? 'denim' : 'fabric', shoes: pick(['#111', '#eee', '#333', '#7a1a1a']), scarf: Math.random() < .75 ? club : null };
     o.head = pick(['hair', 'short', 'cap', 'beanie', 'hood', 'short']);
     o.hatColor = pick([club[0], '#222', '#333', club[1]]);
+    o.scale = .94 + Math.random() * .12; o.bulk = .95 + Math.random() * .17;
+    if (o.head === 'hood' || Math.random() < .25) o.top = 'hoodie';
+    if (Math.random() < .35) o.head = o.head === 'short' ? pick(['buzz', 'long', 'short']) : o.head;
     if (Math.random() < .3) o.mask = 'scarfmask';
-    if (type === 'ultra') { o.shirt = club[0]; o.head = pick(['short', 'cap', 'hair']); o.hatColor = club[1]; o.shortSleeves = Math.random() < .5; }
-    if (type === 'brute') { o.bulk = 1.35; o.scale = 1.12; o.head = 'short'; o.shirt = pick(['#151515', '#2a2a2a', '#3a2a1a']); o.shirtKind = 'leather'; o.mask = Math.random() < .5 ? 'balaclava' : undefined; }
-    if (type === 'pyro') { o.mask = 'balaclava'; o.head = 'hood'; o.shirt = '#111'; }
-    if (type === 'block') { o.mask = 'balaclava'; o.head = 'hood'; o.shirt = '#0d0d0d'; o.pants = '#111'; o.bulk = 1.1; }
-    if (type === 'boss') { o.bulk = 1.4; o.scale = 1.3; o.shirt = '#8a1010'; o.shirtKind = 'leather'; o.head = 'short'; o.jacketLong = true; o.scarf = club; o.mask = undefined; }
+    if (type === 'ultra') { o.shirt = club[0]; o.head = pick(['short', 'cap', 'buzz', 'long']); o.hatColor = club[1]; o.shortSleeves = Math.random() < .5; if (o.shortSleeves) o.top = 'tshirt'; }
+    if (type === 'brute') { o.bulk = 1.32; o.scale = 1.1; o.head = 'buzz'; o.beard = 2; o.top = 'leather'; o.shirt = pick(['#151515', '#2a2a2a', '#3a2a1a']); o.shirtKind = 'leather'; o.mask = Math.random() < .5 ? 'balaclava' : undefined; }
+    if (type === 'pyro') { o.mask = 'balaclava'; o.head = 'hood'; o.top = 'hoodie'; o.shirt = '#111'; }
+    if (type === 'block') { o.mask = 'balaclava'; o.head = 'hood'; o.top = 'hoodie'; o.shirt = '#0d0d0d'; o.pants = '#111'; o.bulk = 1.08; }
+    if (type === 'boss') { o.bulk = 1.38; o.scale = 1.28; o.shirt = '#8a1010'; o.shirtKind = 'leather'; o.top = 'leather'; o.head = 'buzz'; o.beard = 2; o.jacketLong = true; o.scarf = club; o.mask = undefined; }
     const h = human(o);
     if (type === 'ultra' && Math.random() < .55) {
       const fl = new THREE.Group(); h.p.handL.add(fl); fl.rotation.x = PI;
@@ -603,7 +750,7 @@ window.MODELS = (function () {
   }
 
   function bakeable(m) {
-    if (m.transparent || (m.metalness || 0) >= .5) return false;
+    if (m.transparent || m.side === THREE.DoubleSide || (m.metalness || 0) >= .5) return false;
     if (m.emissive && m.emissive.getHex() > 0) return false;
     if (m.map && m.map !== fabricT && m.map !== denimT) return false;
     return true;

@@ -392,7 +392,7 @@ window.GAME = (function () {
   // ---------- Menschen "backen" (weniger Draw-Calls) ----------
   const bakedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: .02, map: TEX.tex(TEX.fabric(), 2, 2, false) });
   function bake(h) {
-    const groups = ['hips', 'torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'legL', 'legR', 'shinL', 'shinR'];
+    const groups = ['hips', 'torso', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR', 'legL', 'legR', 'shinL', 'shinR', 'footL', 'footR'];
     h.geos = [];
     for (const k of groups) {
       const bone = h.p[k];

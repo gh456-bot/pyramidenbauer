@@ -269,6 +269,60 @@ window.TEX = (function () {
       }
       return cache[key] = c;
     },
+    face(skin, brow, beard, eye, kind) {
+      // Gesicht als Kugel-Abwicklung: Mitte vorne bei u = 0,25 (x = 128), Augenhöhe am Äquator
+      const key = 'face' + skin + brow + beard + eye + kind; if (cache[key]) return cache[key];
+      const W = 512, H = 256, c = cv(W, H), g = c.getContext('2d'), R = rnd(skin.length * 7 + beard * 13 + brow.charCodeAt(2));
+      const X = 128, ell = (x, y, rx, ry, col, a = 1) => { g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); g.globalAlpha = 1; };
+      const soft = (x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col.replace('A', a)); gr.addColorStop(1, col.replace('A', 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
+      if (kind === 'bala') {
+        g.fillStyle = '#161618'; g.fillRect(0, 0, W, H);
+        for (let y = 0; y < H; y += 3) { g.fillStyle = 'rgba(255,255,255,.035)'; g.fillRect(0, y, W, 1); }
+        speckle(g, W, H, 9000, ['#000', '#333'], 1.6, .5, R);
+        g.fillStyle = skin; g.beginPath(); g.ellipse(X, 124, 50, 14, 0, 0, 7); g.fill();
+        soft(X, 124, 50, 'rgba(0,0,0,A)', .35);
+      } else {
+        g.fillStyle = skin; g.fillRect(0, 0, W, H);
+        speckle(g, W, H, 7000, [shade(skin, -18), shade(skin, 12)], 1.4, .18, R);
+        // Wangen, Augenhöhlen, Stirn, Kinn
+        for (const s of [-1, 1]) { soft(X + s * 40, 150, 26, 'rgba(200,80,70,A)', .12); soft(X + s * 34, 124, 18, 'rgba(60,35,25,A)', .22); soft(X + s * 70, 135, 30, 'rgba(60,35,25,A)', .12); }
+        soft(X, 96, 40, 'rgba(255,240,225,A)', .1);
+        // Nase
+        g.globalAlpha = .18; g.fillStyle = shade(skin, -40); g.fillRect(X - 9, 126, 4, 20); g.fillRect(X + 5, 126, 4, 20); g.globalAlpha = 1;
+        ell(X - 7, 150, 3.4, 2, shade(skin, -70), .7); ell(X + 7, 150, 3.4, 2, shade(skin, -70), .7);
+        soft(X, 149, 12, 'rgba(70,40,30,A)', .2);
+        // Bart / Stoppeln
+        if (beard) {
+          const bc = brow;
+          for (let i = 0; i < (beard === 2 ? 9000 : 4500); i++) {
+            const a = R() * Math.PI, rr = R();
+            const x = X + Math.cos(a) * 58 * (0.35 + .65 * rr), y = 146 + Math.sin(a) * 58 * (.2 + .8 * rr);
+            if (Math.abs(x - X) < 14 && Math.abs(y - 167) < 6) continue;
+            g.globalAlpha = beard === 2 ? .55 : .22; g.fillStyle = bc; g.fillRect(x, y, 1.5, 1.5);
+          }
+          g.globalAlpha = 1;
+        }
+        // Lippen
+        ell(X, 168, 15, 4.6, shade(skin, -38), .85);
+        ell(X, 170, 12, 3, shade(skin, -22), .7);
+        g.strokeStyle = shade(skin, -85); g.lineWidth = 1.6; g.beginPath(); g.moveTo(X - 15, 168); g.quadraticCurveTo(X, 170, X + 15, 168); g.stroke();
+        soft(X, 182, 10, 'rgba(70,40,30,A)', .15);
+        // Brauen
+        g.strokeStyle = brow; g.lineCap = 'round';
+        for (const s of [-1, 1]) {
+          g.lineWidth = 4.5; g.beginPath(); g.moveTo(X + s * 14, 110); g.quadraticCurveTo(X + s * 30, 104, X + s * 46, 110); g.stroke();
+        }
+      }
+      // Augen
+      for (const s of [-1, 1]) {
+        const ex = X + s * 32, ey = 124;
+        ell(ex, ey, 10, 4.6, '#f1ece4');
+        ell(ex, ey, 4.4, 4.4, eye); ell(ex, ey, 2, 2, '#080808'); ell(ex - 1.3, ey - 1.4, 1, 1, '#ffffff', .9);
+        g.strokeStyle = kind === 'bala' ? '#0b0b0b' : '#2a1a12'; g.lineWidth = 2.2; g.beginPath(); g.ellipse(ex, ey + 1, 10.5, 5.6, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+        if (kind !== 'bala') { g.strokeStyle = shade(skin, -30); g.lineWidth = 1.2; g.beginPath(); g.ellipse(ex, ey - 1, 11, 7.5, 0, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+      }
+      return cache[key] = c;
+    },
     tex
   };
   function shade(hex, v) {
